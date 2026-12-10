@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>駒山将棋（プロトタイプ）</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <h1>駒山将棋</h1>
+      <span class="brand-sub">初期配置×デッキ構築 変則将棋プロトタイプ</span>
+    </div>
+    <div class="header-actions">
+      <button id="btn-back-title" class="btn btn-sm hidden">タイトルへ戻る</button>
+    </div>
+  </header>
+
+  <!-- 1. タイトル画面 -->
+  <main id="screen-title" class="screen">
+    <section class="title-card">
+      <div class="title-hero">
+        <h2>駒山将棋</h2>
+        <p>王将＋選んだ5枚で陣形を組み、駒山からの引きで戦うアレンジ将棋</p>
+      </div>
+
+      <div class="rules-box">
+        <h3>基本ルール</h3>
+        <ul>
+          <li>通常の将棋の駒（王将＋19枚）と9×9盤面を使用します。</li>
+          <li>対局開始前、王将以外の19枚から<strong>好きな5枚</strong>を選び、残り14枚を自分の<strong>「駒山」</strong>に入れます。</li>
+          <li>王将と選んだ5枚（計6枚）を、自陣（手前3段以内）の好きなマスに秘密裏に配置します。</li>
+          <li><strong>準備フェーズ（双方の指定手数まで）</strong>は、自陣3段以内での移動・駒打ちのみ可能です。</li>
+          <li>自分の手番開始時に<strong>駒山からランダムに1枚</strong>が持ち駒に加わります（先手1手目はなし）。</li>
+          <li>取った相手の駒は持ち駒にならず、成りを解除して<strong>自分の駒山</strong>に加わります。</li>
+        </ul>
+      </div>
+
+      <div class="cpu-settings-grid">
+        <div class="setting-field">
+          <label for="select-human-side">あなたの手番（CPU戦）</label>
+          <select id="select-human-side">
+            <option value="S" selected>先手（▲）</option>
+            <option value="G">後手（△）</option>
+            <option value="R">ランダム</option>
+          </select>
+        </div>
+        <div class="setting-field">
+          <label for="select-cpu-difficulty">CPUの強さ</label>
+          <select id="select-cpu-difficulty">
+            <option value="easy">よわい（初心者向け）</option>
+            <option value="normal" selected>ふつう（おすすめ）</option>
+            <option value="hard">つよい（本格思考）</option>
+          </select>
+        </div>
+        <div class="setting-field">
+          <label for="select-cpu-style">CPUの初期デッキ</label>
+          <select id="select-cpu-style">
+            <option value="random" selected>おまかせ（毎回ちがう）</option>
+            <option value="strong">大駒＋金銀（王道）</option>
+            <option value="defense">守り重視（堅陣）</option>
+            <option value="balanced">バランス型（歩混じり）</option>
+            <option value="deckHeavy">駒山重視（手札爆弾）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="settings-row">
+        <div>
+          <label for="input-truce-turns">準備フェーズ（自陣限定ターン数）</label>
+          <span class="settings-desc">お互いこの手数までは自陣3段以内でのみ移動・駒打ち可能（初期設定：5手）</span>
+        </div>
+        <div class="truce-control">
+          <input id="input-truce-turns" type="number" min="0" max="10" value="5" />
+          <span>手まで</span>
+        </div>
+      </div>
+
+      <div class="title-actions">
+        <button id="btn-start-cpu" class="btn btn-primary">CPUと対戦する（自分で初期配置）</button>
+        <div class="title-actions-secondary">
+          <button id="btn-quick-cpu" class="btn">CPUとすぐ試遊（ランダム配置）</button>
+          <button id="btn-start-setup" class="btn">2人で交互に対戦（オフライン）</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 2. 画面切り替えカーテン（秘密配置用） -->
+  <main id="screen-curtain" class="screen hidden">
+    <section class="curtain-card">
+      <div id="curtain-badge" class="curtain-badge">初期配置フェーズ</div>
+      <h2 id="curtain-title">先手（▲）の配置準備</h2>
+      <p id="curtain-desc">後手の方は画面を見ないようにしてください。準備ができたら下のボタンを押してください。</p>
+      <button id="btn-curtain-go" class="btn btn-primary">配置画面を開く</button>
+    </section>
+  </main>
+
+  <!-- 3. 初期駒選択・配置画面 -->
+  <main id="screen-setup" class="screen hidden">
+    <div class="setup-header">
+      <div>
+        <h2 id="setup-title">先手（▲）の初期選択・配置</h2>
+        <div id="setup-subtitle" style="font-size:0.85rem;color:var(--text-muted);">
+          王将以外の19枚から5枚を選び、王将と合わせた6枚を自陣3段以内に配置してください。
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btn-setup-random-place" class="btn btn-sm">ランダム配置</button>
+        <button id="btn-setup-clear-board" class="btn btn-sm">盤面をリセット</button>
+        <button id="btn-setup-confirm" class="btn btn-primary" disabled>この配置で確定</button>
+      </div>
+    </div>
+
+    <div class="setup-layout">
+      <div class="panel-card">
+        <div class="panel-title">
+          <span>① 初期5枚を選ぶ</span>
+          <span id="setup-select-count">0 / 5 枚</span>
+        </div>
+        <div class="preset-row">
+          <button class="btn btn-sm" data-preset="strong">大駒＋金銀</button>
+          <button class="btn btn-sm" data-preset="defense">守り重視</button>
+          <button class="btn btn-sm" data-preset="deckHeavy">駒山重視</button>
+          <button class="btn btn-sm" data-preset="random5">ランダム5枚</button>
+        </div>
+        <div id="setup-pool-grid" class="pool-grid"></div>
+
+        <div class="panel-title" style="margin-top:8px;">
+          <span>② 盤面に置く駒（クリックして自陣へ）</span>
+          <span id="setup-placed-count">0 / 6 枚</span>
+        </div>
+        <div id="setup-tray" class="placement-tray"></div>
+
+        <div id="setup-deck-preview" class="deck-preview"></div>
+      </div>
+
+      <div class="board-center-col">
+        <div class="board-frame">
+          <div id="setup-top-coords" class="board-top-coords"></div>
+          <div class="board-middle">
+            <div id="setup-board" class="shogi-grid"></div>
+            <div id="setup-right-coords" class="board-right-coords"></div>
+          </div>
+        </div>
+        <div style="font-size:0.82rem;color:var(--text-muted);text-align:center;">
+          ※ 明るい3段が自陣です。配置済みの駒をクリックすると手元に戻せます。
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 4. 対局画面 -->
+  <main id="screen-match" class="screen hidden">
+    <div class="match-status-bar">
+      <div class="turn-badge">
+        <span class="turn-dot"></span>
+        <span id="match-turn-text">先手（▲）の手番</span>
+        <span id="match-ply-text" style="font-size:0.85rem;color:var(--text-muted);font-weight:500;">(1手目)</span>
+        <span id="cpu-thinking-pill" class="cpu-thinking-pill hidden">CPU思考中...</span>
+      </div>
+      <div id="match-phase-pill" class="phase-pill truce">準備フェーズ</div>
+    </div>
+
+    <div id="match-banners" class="banner-stack"></div>
+
+    <div class="match-grid">
+      <!-- 左：後手パネル（反転時は先手） -->
+      <aside class="side-column">
+        <div id="card-player-top" class="player-card">
+          <div class="player-card-head">
+            <span id="label-player-top" class="player-name">△ 後手</span>
+            <button id="btn-deck-top" class="deck-btn">駒山 14枚</button>
+          </div>
+          <div class="hand-label">持ち駒（公開）</div>
+          <div id="hand-top" class="hand-grid"></div>
+        </div>
+
+        <div class="history-card">
+          <div class="panel-title">
+            <span>棋譜ログ</span>
+            <span id="history-count" style="font-size:0.78rem;color:var(--text-muted);">0手</span>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </div>
+      </aside>
+
+      <!-- 中央：将棋盤 -->
+      <section class="board-center-col">
+        <div class="board-frame">
+          <div id="match-top-coords" class="board-top-coords"></div>
+          <div class="board-middle">
+            <div id="match-board" class="shogi-grid"></div>
+            <div id="match-right-coords" class="board-right-coords"></div>
+          </div>
+        </div>
+
+        <div class="board-controls">
+          <button id="btn-undo" class="btn btn-sm" disabled>待った（1手戻す）</button>
+          <button id="btn-flip" class="btn btn-sm">盤面反転</button>
+          <button id="btn-resign" class="btn btn-sm btn-danger">投了</button>
+          <button id="btn-new-game" class="btn btn-sm">最初から</button>
+        </div>
+      </section>
+
+      <!-- 右：先手パネル（反転時は後手） -->
+      <aside class="side-column">
+        <div id="card-player-bottom" class="player-card">
+          <div class="player-card-head">
+            <span id="label-player-bottom" class="player-name">▲ 先手</span>
+            <button id="btn-deck-bottom" class="deck-btn">駒山 14枚</button>
+          </div>
+          <div class="hand-label">持ち駒（公開）</div>
+          <div id="hand-bottom" class="hand-grid"></div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-title"><span>現在のルールメモ</span></div>
+          <div id="match-rule-note" style="font-size:0.82rem;color:var(--text-muted);display:grid;gap:6px;"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- 成り選択モーダル -->
+  <div id="modal-promote" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>成りますか？</h3>
+      <p id="promo-desc">敵陣に移動しました。</p>
+      <div class="promo-choices">
+        <button id="btn-promo-yes" class="promo-btn">
+          <div id="promo-preview-yes" class="promo-piece-preview promoted">龍</div>
+          <strong>成る</strong>
+        </button>
+        <button id="btn-promo-no" class="promo-btn">
+          <div id="promo-preview-no" class="promo-piece-preview">飛</div>
+          <strong>成らない</strong>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 駒山中身確認モーダル -->
+  <div id="modal-deck" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 id="deck-modal-title">駒山の残り</h3>
+      <p>順番はランダムです（枚数のみ確認できます）。</p>
+      <div id="deck-modal-grid" class="deck-modal-grid"></div>
+      <div class="modal-actions">
+        <button id="btn-deck-close" class="btn btn-primary">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 終局モーダル -->
+  <div id="modal-gameover" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 id="gameover-title">対局終了</h3>
+      <p id="gameover-desc"></p>
+      <div class="modal-actions">
+        <button id="btn-gameover-rematch" class="btn btn-primary">もう一度配置から対戦</button>
+        <button id="btn-gameover-close" class="btn">盤面を見る</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="engine.js"></script>
+  <script src="ai.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
