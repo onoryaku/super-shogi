@@ -4,7 +4,1030 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>駒山将棋（プロトタイプ）</title>
-  <link rel="stylesheet" href="style.css" />
+  <style>
+:root {
+  --bg-deep: #181512;
+  --bg-panel: #24201b;
+  --bg-panel-hover: #2f2a23;
+  --border-subtle: #3d352b;
+  --text-main: #f4efe6;
+  --text-muted: #b5a998;
+  --accent-gold: #d9a54c;
+  --accent-gold-strong: #f0be63;
+  --accent-crimson: #c93b3b;
+  --accent-emerald: #3a9c6e;
+  --board-bg: #e4bc78;
+  --board-bg-alt: #dcaf63;
+  --board-line: #4d381d;
+  --piece-wood: #f6dfad;
+  --piece-wood-edge: #c49c57;
+  --piece-ink: #1f170f;
+  --piece-promoted: #b82222;
+  --cell-size: clamp(36px, 5.4vw, 56px);
+  --font-sans: "Yu Gothic UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
+  --font-serif: "Yu Mincho", "Hiragino Mincho ProN", "MS PMincho", Georgia, serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: radial-gradient(circle at top, #27211b 0%, var(--bg-deep) 70%);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Header */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(20, 17, 14, 0.85);
+  backdrop-filter: blur(8px);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.brand h1 {
+  font-family: var(--font-serif);
+  font-size: 1.4rem;
+  letter-spacing: 0.08em;
+  color: var(--accent-gold-strong);
+}
+
+.brand-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  color: var(--text-main);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--bg-panel-hover);
+  border-color: var(--accent-gold);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #d89f3f, #b87c24);
+  border-color: #f0c06c;
+  color: #1a1208;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #e7b051, #c98b2e);
+  border-color: #ffe09e;
+}
+
+.btn-danger {
+  border-color: rgba(201, 59, 59, 0.55);
+  color: #f5a3a3;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: rgba(201, 59, 59, 0.2);
+  border-color: var(--accent-crimson);
+}
+
+.btn-sm {
+  padding: 6px 11px;
+  font-size: 0.82rem;
+}
+
+/* Containers */
+.screen {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+}
+
+/* Title Screen */
+.title-card {
+  max-width: 720px;
+  margin: 24px auto;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.title-hero {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.title-hero h2 {
+  font-family: var(--font-serif);
+  font-size: 2.2rem;
+  color: var(--accent-gold-strong);
+  letter-spacing: 0.12em;
+  margin-bottom: 6px;
+}
+
+.title-hero p {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.rules-box {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 22px;
+}
+
+.rules-box h3 {
+  font-size: 0.95rem;
+  color: var(--accent-gold);
+  margin-bottom: 10px;
+}
+
+.rules-box ul {
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: #e2d9cb;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  background: rgba(217, 165, 76, 0.08);
+  border: 1px solid rgba(217, 165, 76, 0.28);
+  border-radius: 10px;
+  margin-bottom: 24px;
+}
+
+.settings-row label {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.settings-desc {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.truce-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.truce-control input[type="number"] {
+  width: 68px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-deep);
+  color: var(--text-main);
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cpu-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 640px) {
+  .cpu-settings-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.setting-field {
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.setting-field label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.setting-field select {
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-deep);
+  color: var(--text-main);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.title-actions-secondary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 560px) {
+  .title-actions-secondary {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cpu-thinking-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(58, 156, 110, 0.22);
+  border: 1px solid rgba(58, 156, 110, 0.6);
+  color: #a9f0cc;
+  font-size: 0.8rem;
+  font-weight: 700;
+  animation: pulseFade 1.1s ease-in-out infinite;
+}
+
+@keyframes pulseFade {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.title-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.title-actions .btn-primary {
+  padding: 14px 24px;
+  font-size: 1.05rem;
+}
+
+/* Privacy Curtain */
+.curtain-card {
+  max-width: 520px;
+  margin: 60px auto;
+  text-align: center;
+  background: var(--bg-panel);
+  border: 1px solid var(--accent-gold);
+  border-radius: 16px;
+  padding: 40px 28px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+.curtain-badge {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(217, 165, 76, 0.16);
+  color: var(--accent-gold-strong);
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+.curtain-card h2 {
+  font-family: var(--font-serif);
+  font-size: 1.7rem;
+  margin-bottom: 10px;
+}
+
+.curtain-card p {
+  color: var(--text-muted);
+  margin-bottom: 24px;
+}
+
+/* Setup Phase */
+.setup-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.setup-header h2 {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  color: var(--accent-gold-strong);
+}
+
+.setup-layout {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 920px) {
+  .setup-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.panel-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.pool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.pool-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.pool-piece-name {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.pool-piece-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-left: 6px;
+}
+
+.counter-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.counter-btns button {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel-hover);
+  color: var(--text-main);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.counter-btns button:hover:not(:disabled) {
+  border-color: var(--accent-gold);
+}
+
+.counter-btns button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.counter-val {
+  min-width: 18px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.placement-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px dashed var(--border-subtle);
+  border-radius: 10px;
+  margin-bottom: 14px;
+  min-height: 68px;
+}
+
+.tray-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 48px;
+  background: var(--piece-wood);
+  color: var(--piece-ink);
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  clip-path: polygon(50% 4%, 87% 20%, 94% 94%, 6% 94%, 13% 20%);
+  cursor: pointer;
+  border: none;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.tray-chip:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+
+.tray-chip.selected {
+  background: #ffe08a;
+  box-shadow: 0 0 0 3px var(--accent-gold-strong);
+  transform: translateY(-3px) scale(1.06);
+}
+
+.tray-chip.placed {
+  opacity: 0.35;
+}
+
+.deck-preview {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  background: rgba(0, 0, 0, 0.2);
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+/* Shogi Board */
+.board-frame {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  background: #5c3f1d;
+  padding: 14px 18px 18px 14px;
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 220, 160, 0.25);
+  border: 2px solid #3c2710;
+  user-select: none;
+}
+
+.board-top-coords {
+  display: grid;
+  grid-template-columns: repeat(9, var(--cell-size));
+  margin-right: 22px;
+  margin-bottom: 4px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #f3d7a3;
+  font-weight: 600;
+}
+
+.board-middle {
+  display: flex;
+  align-items: stretch;
+}
+
+.shogi-grid {
+  display: grid;
+  grid-template-columns: repeat(9, var(--cell-size));
+  grid-template-rows: repeat(9, var(--cell-size));
+  background: linear-gradient(155deg, var(--board-bg) 0%, var(--board-bg-alt) 100%);
+  border: 2px solid var(--board-line);
+  position: relative;
+}
+
+.board-right-coords {
+  display: grid;
+  grid-template-rows: repeat(9, var(--cell-size));
+  width: 22px;
+  margin-left: 4px;
+  align-items: center;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #f3d7a3;
+  font-weight: 600;
+}
+
+.cell {
+  width: var(--cell-size);
+  height: var(--cell-size);
+  border: 1px solid rgba(77, 56, 29, 0.65);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+
+.cell:hover {
+  background: rgba(255, 245, 210, 0.26);
+}
+
+/* Territory shading during setup / truce */
+.cell.territory-own {
+  background: rgba(255, 244, 195, 0.2);
+}
+
+.cell.territory-locked {
+  background: rgba(40, 26, 12, 0.28);
+}
+
+.cell.truce-border-top {
+  border-top: 3px dashed rgba(217, 74, 48, 0.85);
+}
+
+.cell.truce-border-bottom {
+  border-bottom: 3px dashed rgba(217, 74, 48, 0.85);
+}
+
+.cell.selected {
+  background: rgba(240, 190, 60, 0.58) !important;
+  box-shadow: inset 0 0 0 2px #8a5600;
+}
+
+.cell.last-move {
+  background: rgba(255, 224, 102, 0.35);
+}
+
+.cell.legal-move::after {
+  content: "";
+  position: absolute;
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  background: rgba(34, 145, 92, 0.65);
+  pointer-events: none;
+}
+
+.cell.legal-capture {
+  background: rgba(214, 65, 65, 0.32) !important;
+  box-shadow: inset 0 0 0 2px rgba(185, 32, 32, 0.75);
+}
+
+.cell.in-check {
+  background: rgba(220, 42, 42, 0.45) !important;
+  box-shadow: inset 0 0 0 3px #d91c1c;
+}
+
+.cell.sightline-warn {
+  box-shadow: inset 0 0 0 3px #f59e0b;
+}
+
+/* Shogi Piece */
+.piece {
+  width: 84%;
+  height: 88%;
+  background: linear-gradient(180deg, #fae8be 0%, #eccb86 100%);
+  clip-path: polygon(50% 4%, 87% 19%, 94% 95%, 6% 95%, 13% 19%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 10%;
+  font-family: var(--font-serif);
+  font-size: calc(var(--cell-size) * 0.48);
+  font-weight: 800;
+  color: var(--piece-ink);
+  filter: drop-shadow(0 2px 2px rgba(45, 28, 8, 0.45));
+  pointer-events: none;
+  transition: transform 0.12s ease;
+}
+
+.piece.gote-facing {
+  transform: rotate(180deg);
+}
+
+.piece.promoted {
+  color: var(--piece-promoted);
+}
+
+/* Match Layout */
+.match-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+
+.turn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.08rem;
+  font-weight: 800;
+}
+
+.turn-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent-gold-strong);
+}
+
+.phase-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.phase-pill.truce {
+  background: rgba(217, 165, 76, 0.18);
+  border: 1px solid rgba(217, 165, 76, 0.55);
+  color: var(--accent-gold-strong);
+}
+
+.phase-pill.open {
+  background: rgba(201, 59, 59, 0.22);
+  border: 1px solid rgba(201, 59, 59, 0.65);
+  color: #ffb0b0;
+}
+
+.banner-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.banner {
+  padding: 10px 14px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.banner-draw {
+  background: rgba(58, 156, 110, 0.2);
+  border: 1px solid rgba(58, 156, 110, 0.55);
+  color: #a9f0cc;
+}
+
+.banner-warn {
+  background: rgba(234, 158, 32, 0.2);
+  border: 1px solid rgba(234, 158, 32, 0.65);
+  color: #ffe09e;
+}
+
+.banner-danger {
+  background: rgba(201, 59, 59, 0.24);
+  border: 1px solid rgba(201, 59, 59, 0.7);
+  color: #ffc2c2;
+}
+
+.match-grid {
+  display: grid;
+  grid-template-columns: 270px auto 270px;
+  gap: 18px;
+  align-items: start;
+  justify-content: center;
+}
+
+@media (max-width: 1080px) {
+  .match-grid {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .side-column {
+    width: 100%;
+    max-width: 560px;
+  }
+}
+
+.side-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 270px;
+}
+
+.player-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 14px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.player-card.active-turn {
+  border-color: var(--accent-gold-strong);
+  box-shadow: 0 0 0 1px rgba(240, 190, 99, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.player-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.player-name {
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.deck-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 165, 76, 0.45);
+  background: rgba(217, 165, 76, 0.14);
+  color: var(--accent-gold-strong);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.deck-btn:hover {
+  background: rgba(217, 165, 76, 0.28);
+}
+
+.hand-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.hand-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 46px;
+}
+
+.hand-empty {
+  font-size: 0.82rem;
+  color: #7d7264;
+  align-self: center;
+}
+
+.hand-piece-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(246, 223, 173, 0.12);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.hand-piece-btn:hover:not(:disabled) {
+  background: rgba(246, 223, 173, 0.24);
+  border-color: var(--accent-gold);
+}
+
+.hand-piece-btn.selected {
+  background: rgba(240, 190, 99, 0.35);
+  border-color: var(--accent-gold-strong);
+  box-shadow: 0 0 0 2px rgba(240, 190, 99, 0.35);
+}
+
+.hand-piece-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.hand-kanji {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #fae5b8;
+}
+
+.hand-count {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent-gold-strong);
+}
+
+.board-center-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.board-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* History Log */
+.history-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.history-list {
+  max-height: 290px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
+.history-entry {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.history-draw {
+  font-size: 0.76rem;
+  color: #8ee0b5;
+  margin-top: 2px;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 16px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--bg-panel);
+  border: 1px solid var(--accent-gold);
+  border-radius: 14px;
+  padding: 24px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.modal-card h3 {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  color: var(--accent-gold-strong);
+  margin-bottom: 10px;
+}
+
+.modal-card p {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  margin-bottom: 18px;
+}
+
+.promo-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.promo-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.promo-btn:hover {
+  border-color: var(--accent-gold-strong);
+  background: rgba(217, 165, 76, 0.16);
+}
+
+.promo-piece-preview {
+  width: 54px;
+  height: 58px;
+  background: linear-gradient(180deg, #fae8be 0%, #eccb86 100%);
+  clip-path: polygon(50% 4%, 87% 19%, 94% 95%, 6% 95%, 13% 19%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 8px;
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--piece-ink);
+}
+
+.promo-piece-preview.promoted {
+  color: var(--piece-promoted);
+}
+
+.deck-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 18px;
+  text-align: left;
+}
+
+.deck-modal-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(0, 0, 0, 0.26);
+  border-radius: 8px;
+  font-size: 0.92rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+</style>
 </head>
 <body>
   <header class="app-header">
@@ -265,8 +1288,2487 @@
     </div>
   </div>
 
-  <script src="engine.js"></script>
-  <script src="ai.js"></script>
-  <script src="app.js"></script>
+  <script>
+/**
+ * 駒山将棋 (Deck Shogi) - Core Game Engine
+ * Works in both Browser (window.DeckShogiEngine) and Node.js (module.exports).
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.DeckShogiEngine = factory();
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const SENTE = 'S'; // 先手 (bottom, rows 6..8 are territory, moves upward row--)
+  const GOTE = 'G';  // 後手 (top, rows 0..2 are territory, moves downward row++)
+
+  const PIECE_TYPES = {
+    OU: 'OU', // 王将 / 玉将
+    HI: 'HI', // 飛車
+    KA: 'KA', // 角行
+    KI: 'KI', // 金将
+    GI: 'GI', // 銀将
+    KE: 'KE', // 桂馬
+    KY: 'KY', // 香車
+    FU: 'FU', // 歩兵
+  };
+
+  // Standard 19 non-King pieces per player
+  const INITIAL_NON_KING_COUNTS = {
+    HI: 1,
+    KA: 1,
+    KI: 2,
+    GI: 2,
+    KE: 2,
+    KY: 2,
+    FU: 9,
+  };
+
+  const PIECE_ORDER = ['HI', 'KA', 'KI', 'GI', 'KE', 'KY', 'FU'];
+
+  const PIECE_INFO = {
+    OU: { name: '王', goteName: '玉', promotedName: null, canPromote: false, fullName: '王将' },
+    HI: { name: '飛', goteName: '飛', promotedName: '龍', canPromote: true, fullName: '飛車' },
+    KA: { name: '角', goteName: '角', promotedName: '馬', canPromote: true, fullName: '角行' },
+    KI: { name: '金', goteName: '金', promotedName: null, canPromote: false, fullName: '金将' },
+    GI: { name: '銀', goteName: '銀', promotedName: '全', canPromote: true, fullName: '銀将' },
+    KE: { name: '桂', goteName: '桂', promotedName: '圭', canPromote: true, fullName: '桂馬' },
+    KY: { name: '香', goteName: '香', promotedName: '杏', canPromote: true, fullName: '香車' },
+    FU: { name: '歩', goteName: '歩', promotedName: 'と', canPromote: true, fullName: '歩兵' },
+  };
+
+  const FILE_LABELS = ['９', '８', '７', '６', '５', '４', '３', '２', '１'];
+  const RANK_LABELS = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
+
+  function opponentOf(player) {
+    return player === SENTE ? GOTE : SENTE;
+  }
+
+  function inBounds(r, c) {
+    return r >= 0 && r < 9 && c >= 0 && c < 9;
+  }
+
+  /**
+   * Own 3-rank territory (自陣)
+   * Sente: rows 6, 7, 8 (七段〜九段)
+   * Gote:  rows 0, 1, 2 (一段〜三段)
+   */
+  function isOwnTerritory(player, r) {
+    return player === SENTE ? r >= 6 && r <= 8 : r >= 0 && r <= 2;
+  }
+
+  /**
+   * Opponent 3-rank territory (敵陣) - promotion zone
+   */
+  function isEnemyTerritory(player, r) {
+    return isOwnTerritory(opponentOf(player), r);
+  }
+
+  function createEmptyBoard() {
+    const board = [];
+    for (let r = 0; r < 9; r++) {
+      board.push(new Array(9).fill(null));
+    }
+    return board;
+  }
+
+  function cloneBoard(board) {
+    return board.map(function (row) {
+      return row.map(function (cell) {
+        return cell ? { type: cell.type, owner: cell.owner, promoted: cell.promoted } : null;
+      });
+    });
+  }
+
+  function cloneState(state) {
+    return JSON.parse(JSON.stringify(state));
+  }
+
+  function createEmptyHand() {
+    return { HI: 0, KA: 0, KI: 0, GI: 0, KE: 0, KY: 0, FU: 0 };
+  }
+
+  function getPieceLabel(piece) {
+    const info = PIECE_INFO[piece.type];
+    if (piece.promoted && info.promotedName) {
+      return info.promotedName;
+    }
+    if (piece.type === 'OU' && piece.owner === GOTE) {
+      return info.goteName;
+    }
+    return info.name;
+  }
+
+  function formatSquare(r, c) {
+    return FILE_LABELS[c] + RANK_LABELS[r];
+  }
+
+  function shuffleArray(arr, rng) {
+    const randomFn = rng || Math.random;
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(randomFn() * (i + 1));
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  /**
+   * Build the remaining deck (14 pieces) from the 5 chosen initial non-King pieces.
+   */
+  function buildDeckFromSelection(selectedFive) {
+    if (!Array.isArray(selectedFive) || selectedFive.length !== 5) {
+      throw new Error('初期駒は王将以外にちょうど5枚選択してください。');
+    }
+    const counts = Object.assign({}, INITIAL_NON_KING_COUNTS);
+    for (let i = 0; i < selectedFive.length; i++) {
+      const t = selectedFive[i];
+      if (!counts[t] || counts[t] <= 0) {
+        throw new Error('不正な駒選択です: ' + t);
+      }
+      counts[t] -= 1;
+    }
+    const deck = [];
+    for (let i = 0; i < PIECE_ORDER.length; i++) {
+      const t = PIECE_ORDER[i];
+      for (let k = 0; k < counts[t]; k++) {
+        deck.push(t);
+      }
+    }
+    return deck;
+  }
+
+  /**
+   * Validate a player's initial placement:
+   * - Exactly 6 pieces: 1 OU + 5 non-OU pieces (valid subset of pool)
+   * - All placed in unique squares within player's own 3-rank territory (自陣)
+   */
+  function validatePlacement(player, placements) {
+    if (!Array.isArray(placements) || placements.length !== 6) {
+      return { valid: false, reason: '王将1枚と選んだ5枚の計6枚を配置してください。' };
+    }
+    const seen = {};
+    let kingCount = 0;
+    const nonKings = [];
+    for (let i = 0; i < placements.length; i++) {
+      const p = placements[i];
+      if (!inBounds(p.r, p.c)) {
+        return { valid: false, reason: '盤外のマスが含まれています。' };
+      }
+      if (!isOwnTerritory(player, p.r)) {
+        return { valid: false, reason: '自陣（3段以内）に配置してください。' };
+      }
+      const key = p.r + ',' + p.c;
+      if (seen[key]) {
+        return { valid: false, reason: '同じマスに複数の駒は置けません。' };
+      }
+      seen[key] = true;
+      if (p.type === 'OU') {
+        kingCount += 1;
+      } else {
+        nonKings.push(p.type);
+      }
+    }
+    if (kingCount !== 1) {
+      return { valid: false, reason: '王将は必ず1枚配置してください。' };
+    }
+    try {
+      buildDeckFromSelection(nonKings);
+    } catch (err) {
+      return { valid: false, reason: err.message };
+    }
+    return { valid: true, nonKings: nonKings };
+  }
+
+  /**
+   * Create a new active game state from validated Sente & Gote placements.
+   * options: { truceTurns: 5, rng: Math.random }
+   */
+  function createGame(sentePlacements, gotePlacements, options) {
+    const opts = options || {};
+    const truceTurns = typeof opts.truceTurns === 'number' ? Math.max(0, Math.floor(opts.truceTurns)) : 5;
+    const rng = opts.rng || Math.random;
+
+    const sCheck = validatePlacement(SENTE, sentePlacements);
+    if (!sCheck.valid) throw new Error('先手の配置エラー: ' + sCheck.reason);
+    const gCheck = validatePlacement(GOTE, gotePlacements);
+    if (!gCheck.valid) throw new Error('後手の配置エラー: ' + gCheck.reason);
+
+    const board = createEmptyBoard();
+    sentePlacements.forEach(function (p) {
+      board[p.r][p.c] = { type: p.type, owner: SENTE, promoted: false };
+    });
+    gotePlacements.forEach(function (p) {
+      board[p.r][p.c] = { type: p.type, owner: GOTE, promoted: false };
+    });
+
+    const senteDeck = shuffleArray(buildDeckFromSelection(sCheck.nonKings), rng);
+    const goteDeck = shuffleArray(buildDeckFromSelection(gCheck.nonKings), rng);
+
+    const state = {
+      board: board,
+      hands: {
+        S: createEmptyHand(),
+        G: createEmptyHand(),
+      },
+      decks: {
+        S: senteDeck,
+        G: goteDeck,
+      },
+      turn: SENTE,
+      ply: 1, // 1 = Sente's 1st move, 2 = Gote's 1st move, 3 = Sente's 2nd move, ...
+      playerTurnsCompleted: {
+        S: 0,
+        G: 0,
+      },
+      truceTurns: truceTurns,
+      lastMove: null,
+      lastDraw: null, // { player, type, ply }
+      winner: null,
+      winReason: null,
+      history: [],
+    };
+
+    // Note: Turn 1 (Sente's 1st move) has NO draw by rule.
+    // Check if truceTurns === 0 and already immediate mate (rare)
+    return state;
+  }
+
+  /**
+   * Number of the current player's own turn (1-indexed: 1, 2, 3, ...)
+   */
+  function getPlayerTurnNumber(state, player) {
+    const p = player || state.turn;
+    return state.playerTurnsCompleted[p] + (state.turn === p ? 1 : 0);
+  }
+
+  /**
+   * Is the specified player restricted to their own territory on their CURRENT/NEXT turn?
+   * For the active player: their current turn number <= truceTurns.
+   * For the waiting player: their upcoming turn number (completed + 1) <= truceTurns.
+   */
+  function isPlayerInTruce(state, player) {
+    const upcomingTurnNum = state.playerTurnsCompleted[player] + 1;
+    return upcomingTurnNum <= state.truceTurns;
+  }
+
+  /**
+   * Whether the global truce phase is still active (current player is restricted).
+   */
+  function isCurrentTurnInTruce(state) {
+    return isPlayerInTruce(state, state.turn);
+  }
+
+  /**
+   * Get pseudo-legal target squares for a piece at (r, c) on board,
+   * ignoring check and ignoring truce restrictions (pure piece movement geometry).
+   */
+  function getRawAttacks(board, r, c) {
+    const piece = board[r][c];
+    if (!piece) return [];
+    const dir = piece.owner === SENTE ? -1 : 1; // forward row delta
+    const targets = [];
+
+    function addStep(dr, dc) {
+      const nr = r + dr;
+      const nc = c + dc;
+      if (!inBounds(nr, nc)) return;
+      const occ = board[nr][nc];
+      if (!occ || occ.owner !== piece.owner) {
+        targets.push({ r: nr, c: nc });
+      }
+    }
+
+    function addSlide(dr, dc) {
+      let nr = r + dr;
+      let nc = c + dc;
+      while (inBounds(nr, nc)) {
+        const occ = board[nr][nc];
+        if (!occ) {
+          targets.push({ r: nr, c: nc });
+        } else {
+          if (occ.owner !== piece.owner) {
+            targets.push({ r: nr, c: nc });
+          }
+          break;
+        }
+        nr += dr;
+        nc += dc;
+      }
+    }
+
+    function addGoldSteps() {
+      addStep(dir, -1);
+      addStep(dir, 0);
+      addStep(dir, 1);
+      addStep(0, -1);
+      addStep(0, 1);
+      addStep(-dir, 0);
+    }
+
+    const type = piece.type;
+    const promoted = piece.promoted;
+
+    if (type === 'OU') {
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr !== 0 || dc !== 0) addStep(dr, dc);
+        }
+      }
+    } else if (type === 'HI') {
+      addSlide(-1, 0);
+      addSlide(1, 0);
+      addSlide(0, -1);
+      addSlide(0, 1);
+      if (promoted) {
+        addStep(-1, -1);
+        addStep(-1, 1);
+        addStep(1, -1);
+        addStep(1, 1);
+      }
+    } else if (type === 'KA') {
+      addSlide(-1, -1);
+      addSlide(-1, 1);
+      addSlide(1, -1);
+      addSlide(1, 1);
+      if (promoted) {
+        addStep(-1, 0);
+        addStep(1, 0);
+        addStep(0, -1);
+        addStep(0, 1);
+      }
+    } else if (type === 'KI') {
+      addGoldSteps();
+    } else if (type === 'GI') {
+      if (promoted) {
+        addGoldSteps();
+      } else {
+        addStep(dir, -1);
+        addStep(dir, 0);
+        addStep(dir, 1);
+        addStep(-dir, -1);
+        addStep(-dir, 1);
+      }
+    } else if (type === 'KE') {
+      if (promoted) {
+        addGoldSteps();
+      } else {
+        addStep(dir * 2, -1);
+        addStep(dir * 2, 1);
+      }
+    } else if (type === 'KY') {
+      if (promoted) {
+        addGoldSteps();
+      } else {
+        addSlide(dir, 0);
+      }
+    } else if (type === 'FU') {
+      if (promoted) {
+        addGoldSteps();
+      } else {
+        addStep(dir, 0);
+      }
+    }
+
+    return targets;
+  }
+
+  function findKing(board, player) {
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        const p = board[r][c];
+        if (p && p.owner === player && p.type === 'OU') {
+          return { r: r, c: c };
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Check whether `targetPlayer`'s King is attacked by `attacker` geometrically
+   * (ignoring truce).
+   */
+  function isKingAttackedOnBoard(board, targetPlayer) {
+    const kingPos = findKing(board, targetPlayer);
+    if (!kingPos) return true;
+    const attacker = opponentOf(targetPlayer);
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        const p = board[r][c];
+        if (!p || p.owner !== attacker) continue;
+        const attacks = getRawAttacks(board, r, c);
+        for (let i = 0; i < attacks.length; i++) {
+          if (attacks[i].r === kingPos.r && attacks[i].c === kingPos.c) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Is `player` currently in effective check?
+   * During truce where opponent's NEXT turn cannot leave their territory,
+   * enemy pieces cannot capture player's King on the next turn.
+   */
+  function isInCheck(state, player) {
+    const p = player || state.turn;
+    const attacker = opponentOf(p);
+    // If attacker's upcoming turn is still in truce, attacker cannot cross into p's territory
+    if (isPlayerInTruce(state, attacker)) {
+      return false;
+    }
+    return isKingAttackedOnBoard(state.board, p);
+  }
+
+  /**
+   * Warning helper: Even during truce (especially Turn 5 right before opening!),
+   * check if an enemy piece currently has a clear line of sight on `player`'s King.
+   */
+  function isKingInLineOfSight(state, player) {
+    return isKingAttackedOnBoard(state.board, player || state.turn);
+  }
+
+  /**
+   * Check if piece of `type` for `player` has no further legal moves if unpromoted on row `r`
+   * (行き所のない駒).
+   */
+  function mustPromote(player, type, destRow) {
+    if (type === 'FU' || type === 'KY') {
+      return player === SENTE ? destRow === 0 : destRow === 8;
+    }
+    if (type === 'KE') {
+      return player === SENTE ? destRow <= 1 : destRow >= 7;
+    }
+    return false;
+  }
+
+  /**
+   * Can piece move from fromRow to toRow and promote?
+   */
+  function canPromoteMove(piece, fromRow, toRow) {
+    if (piece.promoted) return false;
+    if (!PIECE_INFO[piece.type].canPromote) return false;
+    return isEnemyTerritory(piece.owner, fromRow) || isEnemyTerritory(piece.owner, toRow);
+  }
+
+  /**
+   * Check Nifu (二歩): does player already have an unpromoted FU on column `col`?
+   */
+  function hasUnpromotedPawnInFile(board, player, col) {
+    for (let r = 0; r < 9; r++) {
+      const p = board[r][col];
+      if (p && p.owner === player && p.type === 'FU' && !p.promoted) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Simulate applying a move/drop onto a cloned board (without mutating state).
+   */
+  function simulateMoveOnBoard(board, player, move) {
+    const nextBoard = cloneBoard(board);
+    if (move.kind === 'move') {
+      const piece = nextBoard[move.from.r][move.from.c];
+      nextBoard[move.from.r][move.from.c] = null;
+      nextBoard[move.to.r][move.to.c] = {
+        type: piece.type,
+        owner: player,
+        promoted: piece.promoted || !!move.promote,
+      };
+    } else if (move.kind === 'drop') {
+      nextBoard[move.to.r][move.to.c] = {
+        type: move.type,
+        owner: player,
+        promoted: false,
+      };
+    }
+    return nextBoard;
+  }
+
+  /**
+   * Generate all legal moves & drops for `state.turn` (optionally skipping uchifuzume check
+   * during internal recursion).
+   */
+  function getLegalMoves(state, skipUchifuzume) {
+    if (state.winner) return [];
+    const player = state.turn;
+    const opp = opponentOf(player);
+    const inTruceNow = isPlayerInTruce(state, player);
+    // Will the opponent be able to leave their territory on their IMMEDIATELY following turn?
+    const oppInTruceNext = isPlayerInTruce(state, opp);
+
+    const moves = [];
+
+    // 1. Board moves
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        const piece = state.board[r][c];
+        if (!piece || piece.owner !== player) continue;
+        const targets = getRawAttacks(state.board, r, c);
+        for (let i = 0; i < targets.length; i++) {
+          const to = targets[i];
+          // Truce rule: cannot move outside own 3-rank territory
+          if (inTruceNow && !isOwnTerritory(player, to.r)) continue;
+
+          const canProm = canPromoteMove(piece, r, to.r);
+          const mustProm = !piece.promoted && mustPromote(player, piece.type, to.r);
+
+          const variants = [];
+          if (canProm) {
+            variants.push(true);
+            if (!mustProm) variants.push(false);
+          } else {
+            variants.push(false);
+          }
+
+          for (let v = 0; v < variants.length; v++) {
+            const candidate = {
+              kind: 'move',
+              from: { r: r, c: c },
+              to: { r: to.r, c: to.c },
+              promote: variants[v],
+            };
+            const simBoard = simulateMoveOnBoard(state.board, player, candidate);
+            // If opponent's King was captured (possible only if truceTurns === 0 and started in check), allow it!
+            const oppKingExists = !!findKing(simBoard, opp);
+            if (!oppKingExists) {
+              moves.push(candidate);
+              continue;
+            }
+            // If opponent is NOT in truce next turn, cannot leave own King under attack
+            if (!oppInTruceNext && isKingAttackedOnBoard(simBoard, player)) {
+              continue;
+            }
+            moves.push(candidate);
+          }
+        }
+      }
+    }
+
+    // 2. Drops from hand
+    const hand = state.hands[player];
+    for (let ti = 0; ti < PIECE_ORDER.length; ti++) {
+      const type = PIECE_ORDER[ti];
+      if (!hand[type] || hand[type] <= 0) continue;
+
+      for (let r = 0; r < 9; r++) {
+        if (inTruceNow && !isOwnTerritory(player, r)) continue;
+        // 行き所のない駒チェック
+        if (mustPromote(player, type, r)) continue;
+
+        for (let c = 0; c < 9; c++) {
+          if (state.board[r][c] !== null) continue;
+          // 二歩チェック
+          if (type === 'FU' && hasUnpromotedPawnInFile(state.board, player, c)) continue;
+
+          const candidate = {
+            kind: 'drop',
+            type: type,
+            to: { r: r, c: c },
+          };
+          const simBoard = simulateMoveOnBoard(state.board, player, candidate);
+          if (!oppInTruceNext && isKingAttackedOnBoard(simBoard, player)) {
+            continue;
+          }
+
+          // 打ち歩詰めチェック (Uchifuzume): only relevant when opponent is not in truce
+          if (!skipUchifuzume && type === 'FU' && !oppInTruceNext && isKingAttackedOnBoard(simBoard, opp)) {
+            // Check if opponent has ANY legal response on simBoard (using their current hand)
+            // Note: in Deck Shogi, opponent also draws 1 random piece at the start of their turn!
+            // If their deck is empty, or if even without drawing they have no response?
+            // Wait: standard Shogi uchifuzume checks immediate checkmate with current board & hand.
+            // If opponent's deck has pieces, they might draw a saving piece (e.g. a piece to interpose?
+            // No — a pawn drop is always ADJACENT to the King, so you can NEVER interpose a dropped piece
+            // against a pawn check! The only legal replies to a pawn drop check are:
+            // (a) move the King, or (b) capture the dropped pawn with an existing board piece.
+            // Neither (a) nor (b) can EVER be helped by drawing a new piece to hand!
+            // That's a classic Shogi theorem: a dropped piece can never stop a pawn check!)
+            const simState = cloneState(state);
+            simState.board = simBoard;
+            simState.hands[player][type] -= 1;
+            simState.playerTurnsCompleted[player] += 1;
+            simState.turn = opp;
+            simState.ply += 1;
+            const oppReplies = getLegalMoves(simState, true);
+            if (oppReplies.length === 0) {
+              continue; // 打ち歩詰め禁止!
+            }
+          }
+
+          moves.push(candidate);
+        }
+      }
+    }
+
+    return moves;
+  }
+
+  /**
+   * Apply a validated move or drop, handle capture-to-deck, advance turn,
+   * perform start-of-turn random draw for next player, and detect checkmate.
+   */
+  function applyMove(state, move, rng) {
+    if (state.winner) {
+      throw new Error('すでに対局は終了しています。');
+    }
+
+    const legalMoves = getLegalMoves(state);
+    const matched = legalMoves.find(function (m) {
+      if (m.kind !== move.kind) return false;
+      if (m.to.r !== move.to.r || m.to.c !== move.to.c) return false;
+      if (m.kind === 'move') {
+        return m.from.r === move.from.r && m.from.c === move.from.c && !!m.promote === !!move.promote;
+      }
+      return m.type === move.type;
+    });
+
+    if (!matched) {
+      throw new Error('反則手（または移動できないマス）です。');
+    }
+
+    const next = cloneState(state);
+    const player = next.turn;
+    const opp = opponentOf(player);
+    const randomFn = rng || Math.random;
+
+    let capturedType = null;
+    let movedPieceType = null;
+    let promotedNow = false;
+    let wasPromoted = false;
+
+    if (matched.kind === 'move') {
+      const piece = next.board[matched.from.r][matched.from.c];
+      const target = next.board[matched.to.r][matched.to.c];
+      movedPieceType = piece.type;
+      wasPromoted = piece.promoted;
+      promotedNow = !!matched.promote;
+
+      if (target) {
+        capturedType = target.type;
+        if (target.type === 'OU') {
+          // Direct King capture (only possible when truceTurns === 0)
+          next.board[matched.from.r][matched.from.c] = null;
+          next.board[matched.to.r][matched.to.c] = {
+            type: piece.type,
+            owner: player,
+            promoted: piece.promoted || promotedNow,
+          };
+          next.winner = player;
+          next.winReason = '王将を捕獲';
+          next.lastMove = {
+            ply: next.ply,
+            player: player,
+            kind: 'move',
+            from: matched.from,
+            to: matched.to,
+            type: movedPieceType,
+            promoted: promotedNow,
+            captured: capturedType,
+          };
+          next.history.push(formatMoveLog(next.lastMove, wasPromoted, null));
+          return next;
+        }
+        // Captured piece demotes and enters the capturing player's 駒山 (deck)!
+        next.decks[player].push(target.type);
+        next.decks[player] = shuffleArray(next.decks[player], randomFn);
+      }
+
+      next.board[matched.from.r][matched.from.c] = null;
+      next.board[matched.to.r][matched.to.c] = {
+        type: piece.type,
+        owner: player,
+        promoted: piece.promoted || promotedNow,
+      };
+    } else {
+      movedPieceType = matched.type;
+      next.hands[player][matched.type] -= 1;
+      next.board[matched.to.r][matched.to.c] = {
+        type: matched.type,
+        owner: player,
+        promoted: false,
+      };
+    }
+
+    const moveRecord = {
+      ply: next.ply,
+      player: player,
+      kind: matched.kind,
+      from: matched.from || null,
+      to: matched.to,
+      type: movedPieceType,
+      promoted: promotedNow,
+      captured: capturedType,
+    };
+    next.lastMove = moveRecord;
+
+    // Advance turn
+    next.playerTurnsCompleted[player] += 1;
+    next.turn = opp;
+    next.ply += 1;
+
+    // Next player's start-of-turn draw (rule: ply 1 had no draw; ply 2+ draws 1 random piece from deck if non-empty)
+    let drawnType = null;
+    if (next.decks[opp].length > 0) {
+      const idx = Math.floor(randomFn() * next.decks[opp].length);
+      drawnType = next.decks[opp].splice(idx, 1)[0];
+      next.hands[opp][drawnType] += 1;
+      next.lastDraw = { player: opp, type: drawnType, ply: next.ply };
+    } else {
+      next.lastDraw = { player: opp, type: null, ply: next.ply };
+    }
+
+    next.history.push(formatMoveLog(moveRecord, wasPromoted, next.lastDraw));
+
+    // Check if next player has any legal moves (checkmate / stalemate)
+    const nextLegal = getLegalMoves(next);
+    if (nextLegal.length === 0) {
+      next.winner = player;
+      next.winReason = isInCheck(next, opp) ? '詰み' : '合法手なし';
+    }
+
+    return next;
+  }
+
+  function formatMoveLog(moveRecord, wasPromoted, nextDraw) {
+    const mark = moveRecord.player === SENTE ? '▲' : '△';
+    const dest = formatSquare(moveRecord.to.r, moveRecord.to.c);
+    const info = PIECE_INFO[moveRecord.type];
+    const pieceLabel = wasPromoted && info.promotedName
+      ? info.promotedName
+      : (moveRecord.type === 'OU' && moveRecord.player === GOTE ? info.goteName : info.name);
+
+    let text = moveRecord.ply + '手目 ' + mark + dest + pieceLabel;
+    if (moveRecord.kind === 'drop') {
+      text += '打';
+    } else if (moveRecord.promoted) {
+      text += '成';
+    }
+    if (moveRecord.captured) {
+      text += '（' + PIECE_INFO[moveRecord.captured].name + 'を取って駒山へ）';
+    }
+    return {
+      ply: moveRecord.ply,
+      player: moveRecord.player,
+      text: text,
+      drawText: nextDraw && nextDraw.type
+        ? (nextDraw.player === SENTE ? '▲' : '△') + 'ドロー：' + PIECE_INFO[nextDraw.type].name
+        : null,
+    };
+  }
+
+  function resign(state, player) {
+    const next = cloneState(state);
+    next.winner = opponentOf(player);
+    next.winReason = (player === SENTE ? '先手' : '後手') + 'の投了';
+    return next;
+  }
+
+  /**
+   * Summarize counts in a deck (unordered, for deck inspection UI)
+   */
+  function getDeckCounts(deck) {
+    const counts = createEmptyHand();
+    for (let i = 0; i < deck.length; i++) {
+      counts[deck[i]] = (counts[deck[i]] || 0) + 1;
+    }
+    return counts;
+  }
+
+  /**
+   * Generate a random valid 5-piece selection & 6-piece placement in player's territory
+   */
+  function generateRandomSetup(player, chosenFive, rng) {
+    const randomFn = rng || Math.random;
+    let five = chosenFive;
+    if (!five || five.length !== 5) {
+      const pool = [];
+      PIECE_ORDER.forEach(function (t) {
+        for (let i = 0; i < INITIAL_NON_KING_COUNTS[t]; i++) pool.push(t);
+      });
+      five = shuffleArray(pool, randomFn).slice(0, 5);
+    }
+    const rows = player === SENTE ? [6, 7, 8] : [0, 1, 2];
+    const squares = [];
+    rows.forEach(function (r) {
+      for (let c = 0; c < 9; c++) squares.push({ r: r, c: c });
+    });
+    const pickedSquares = shuffleArray(squares, randomFn).slice(0, 6);
+    const pieces = ['OU'].concat(five);
+    return pieces.map(function (t, idx) {
+      return { type: t, r: pickedSquares[idx].r, c: pickedSquares[idx].c };
+    });
+  }
+
+  return {
+    SENTE: SENTE,
+    GOTE: GOTE,
+    PIECE_TYPES: PIECE_TYPES,
+    PIECE_ORDER: PIECE_ORDER,
+    PIECE_INFO: PIECE_INFO,
+    INITIAL_NON_KING_COUNTS: INITIAL_NON_KING_COUNTS,
+    FILE_LABELS: FILE_LABELS,
+    RANK_LABELS: RANK_LABELS,
+    opponentOf: opponentOf,
+    isOwnTerritory: isOwnTerritory,
+    isEnemyTerritory: isEnemyTerritory,
+    getPieceLabel: getPieceLabel,
+    formatSquare: formatSquare,
+    buildDeckFromSelection: buildDeckFromSelection,
+    validatePlacement: validatePlacement,
+    createGame: createGame,
+    getPlayerTurnNumber: getPlayerTurnNumber,
+    isPlayerInTruce: isPlayerInTruce,
+    isCurrentTurnInTruce: isCurrentTurnInTruce,
+    isInCheck: isInCheck,
+    isKingInLineOfSight: isKingInLineOfSight,
+    canPromoteMove: canPromoteMove,
+    mustPromote: mustPromote,
+    getLegalMoves: getLegalMoves,
+    applyMove: applyMove,
+    resign: resign,
+    getDeckCounts: getDeckCounts,
+    generateRandomSetup: generateRandomSetup,
+    cloneState: cloneState,
+  };
+});
+
+  </script>
+  <script>
+/**
+ * 駒山将棋 (Deck Shogi) - Lightweight Tactical Shogi AI
+ * Uses material + deck economy + king safety + truce awareness + selective 2-ply Alpha-Beta search.
+ * Works in both Node.js and Browser (window.DeckShogiAI).
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    const Engine = require('./engine.js');
+    module.exports = factory(Engine);
+  } else {
+    root.DeckShogiAI = factory(root.DeckShogiEngine);
+  }
+})(typeof self !== 'undefined' ? self : this, function (E) {
+  'use strict';
+
+  const BASE_VALUE = {
+    OU: 15000,
+    HI: 980,
+    KA: 850,
+    KI: 580,
+    GI: 500,
+    KE: 350,
+    KY: 320,
+    FU: 100,
+  };
+
+  const PROMOTED_VALUE = {
+    HI: 1280, // 龍
+    KA: 1120, // 馬
+    GI: 560,  // 全
+    KE: 530,  // 圭
+    KY: 510,  // 杏
+    FU: 530,  // と
+  };
+
+  const HAND_MULTIPLIER = 1.08;
+  const DECK_MULTIPLIER = 0.52; // Captured pieces go to deck, so worth ~half of immediate hand
+
+  function getPieceBoardValue(piece) {
+    if (piece.promoted && PROMOTED_VALUE[piece.type]) {
+      return PROMOTED_VALUE[piece.type];
+    }
+    return BASE_VALUE[piece.type] || 0;
+  }
+
+  function findKingFast(board, player) {
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        const p = board[r][c];
+        if (p && p.owner === player && p.type === 'OU') {
+          return { r: r, c: c };
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Fast check whether a given square is attacked by `attacker` on `board`.
+   */
+  function isSquareAttacked(board, targetR, targetC, attacker) {
+    const dir = attacker === E.SENTE ? -1 : 1; // attacker's forward direction
+    // Reverse direction from target to attacker's position:
+    // If attacker moves +dir to reach target, attacker sits at targetR - dir!
+    const fromBack = -dir;
+
+    function isPiece(r, c, types, mustPromoted, mustUnpromoted) {
+      if (r < 0 || r > 8 || c < 0 || c > 8) return false;
+      const p = board[r][c];
+      if (!p || p.owner !== attacker) return false;
+      if (mustPromoted && !p.promoted) return false;
+      if (mustUnpromoted && p.promoted) return false;
+      return types.indexOf(p.type) !== -1;
+    }
+
+    // 1. Knight (KE) attacks from (targetR - 2*dir, targetC ± 1)
+    const kr = targetR + fromBack * 2;
+    if (isPiece(kr, targetC - 1, ['KE'], false, true) || isPiece(kr, targetC + 1, ['KE'], false, true)) {
+      return true;
+    }
+
+    // 2. Adjacent 8 squares (OU, KI, GI, FU, promoted Gold-movers, promoted HI/KA)
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const r = targetR + dr;
+        const c = targetC + dc;
+        if (r < 0 || r > 8 || c < 0 || c > 8) continue;
+        const p = board[r][c];
+        if (!p || p.owner !== attacker) continue;
+
+        // Relative move from attacker (r,c) to target (targetR,targetC) is (-dr, -dc)
+        const mr = -dr;
+        const mc = -dc;
+        const isForward = mr === dir;
+        const isBackward = mr === -dir;
+        const isOrtho = mr === 0 || mc === 0;
+        const isDiag = mr !== 0 && mc !== 0;
+
+        if (p.type === 'OU') return true;
+        if (p.type === 'HI' && (isOrtho || p.promoted)) return true;
+        if (p.type === 'KA' && (isDiag || p.promoted)) return true;
+        if (p.type === 'KI' || (p.promoted && (p.type === 'GI' || p.type === 'KE' || p.type === 'KY' || p.type === 'FU'))) {
+          // Gold moves: forward 3, side 2, straight back 1 (not backward diagonal)
+          if (!(isBackward && isDiag)) return true;
+        } else if (p.type === 'GI') {
+          // Silver: forward 3, backward diag 2
+          if (isForward || (isBackward && isDiag)) return true;
+        } else if (p.type === 'FU') {
+          if (isForward && mc === 0) return true;
+        } else if (p.type === 'KY') {
+          if (isForward && mc === 0) return true;
+        }
+      }
+    }
+
+    // 3. Orthogonal rays (HI, +HI, and KY from attacker's back direction)
+    const orthoDirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    for (let i = 0; i < 4; i++) {
+      const dr = orthoDirs[i][0];
+      const dc = orthoDirs[i][1];
+      let r = targetR + dr;
+      let c = targetC + dc;
+      while (r >= 0 && r <= 8 && c >= 0 && c <= 8) {
+        const p = board[r][c];
+        if (p) {
+          if (p.owner === attacker) {
+            if (p.type === 'HI') return true;
+            // Lance slides in `dir`; so looking from target in `fromBack` (dc===0, dr===fromBack) finds attacking Lance
+            if (p.type === 'KY' && !p.promoted && dc === 0 && dr === fromBack) return true;
+          }
+          break;
+        }
+        r += dr;
+        c += dc;
+      }
+    }
+
+    // 4. Diagonal rays (KA, +KA)
+    const diagDirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+    for (let i = 0; i < 4; i++) {
+      const dr = diagDirs[i][0];
+      const dc = diagDirs[i][1];
+      let r = targetR + dr;
+      let c = targetC + dc;
+      while (r >= 0 && r <= 8 && c >= 0 && c <= 8) {
+        const p = board[r][c];
+        if (p) {
+          if (p.owner === attacker && p.type === 'KA') return true;
+          break;
+        }
+        r += dr;
+        c += dc;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Static evaluation from `perspective` player's point of view (positive = good for perspective).
+   */
+  function evaluateState(state, perspective) {
+    if (state.winner) {
+      return state.winner === perspective ? 100000 - state.ply : -100000 + state.ply;
+    }
+
+    const opp = E.opponentOf(perspective);
+    const board = state.board;
+    const inTruce = E.isCurrentTurnInTruce(state);
+
+    let score = 0;
+    let myKing = null;
+    let oppKing = null;
+
+    // 1. Board material + positional bonuses
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        const p = board[r][c];
+        if (!p) continue;
+        const sign = p.owner === perspective ? 1 : -1;
+        let val = getPieceBoardValue(p);
+
+        if (p.type === 'OU') {
+          if (p.owner === perspective) myKing = { r: r, c: c };
+          else oppKing = { r: r, c: c };
+          // Prefer King slightly tucked on back 2 ranks (not front edge of territory)
+          const backDist = p.owner === E.SENTE ? 8 - r : r;
+          if (backDist === 0 || backDist === 1) val += 45;
+          else if (backDist === 2) val -= 20;
+          else val -= 70;
+          // Prefer slightly away from dead center file (castle side)
+          if (c === 1 || c === 2 || c === 6 || c === 7) val += 22;
+        } else {
+          // Advancement bonus for non-King pieces once battle opens
+          const advance = p.owner === E.SENTE ? 8 - r : r;
+          if (!inTruce) {
+            if (p.type === 'FU' || p.type === 'GI' || p.type === 'KI') {
+              val += advance * 8;
+            } else if (p.type === 'HI' || p.type === 'KA') {
+              val += advance * 10;
+              if (p.promoted) val += 60;
+            }
+          } else {
+            // During truce, reward putting defenders near back ranks and attackers on ready ranks
+            if (p.type === 'HI' || p.type === 'KA') {
+              // Slightly prefer row 7/1 or row 6/2 so they are active on opening
+              if (advance === 1 || advance === 2) val += 15;
+            }
+          }
+          // Center column control bonus
+          const centerDist = Math.abs(c - 4);
+          val += (4 - centerDist) * 5;
+        }
+
+        score += sign * val;
+      }
+    }
+
+    if (!myKing) return -99999;
+    if (!oppKing) return 99999;
+
+    // 2. Hand material
+    for (let i = 0; i < E.PIECE_ORDER.length; i++) {
+      const t = E.PIECE_ORDER[i];
+      const v = BASE_VALUE[t] * HAND_MULTIPLIER;
+      score += (state.hands[perspective][t] - state.hands[opp][t]) * v;
+    }
+
+    // 3. Deck material (captured pieces go here!)
+    for (let i = 0; i < state.decks[perspective].length; i++) {
+      score += (BASE_VALUE[state.decks[perspective][i]] || 0) * DECK_MULTIPLIER;
+    }
+    for (let i = 0; i < state.decks[opp].length; i++) {
+      score -= (BASE_VALUE[state.decks[opp][i]] || 0) * DECK_MULTIPLIER;
+    }
+
+    // 4. King safety (friendly defenders adjacent + enemy attackers near King + sightline danger)
+    score += evaluateKingSafety(board, myKing, perspective, opp, inTruce);
+    score -= evaluateKingSafety(board, oppKing, opp, perspective, inTruce);
+
+    return score;
+  }
+
+  function evaluateKingSafety(board, kingPos, player, opp, inTruce) {
+    let safety = 0;
+    let defenders = 0;
+    let attackersNear = 0;
+
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const r = kingPos.r + dr;
+        const c = kingPos.c + dc;
+        if (r < 0 || r > 8 || c < 0 || c > 8) continue;
+        const p = board[r][c];
+        if (!p) continue;
+        if (p.owner === player) {
+          if (p.type === 'KI' || p.type === 'GI' || p.promoted) defenders += 2;
+          else defenders += 1;
+        } else {
+          attackersNear += p.promoted ? 3 : 2;
+        }
+      }
+    }
+
+    safety += Math.min(defenders, 6) * 32;
+    safety -= attackersNear * 75;
+
+    // Crucial: penalty if opponent's Rook/Bishop/Lance has clear line of sight on King!
+    if (isSquareAttacked(board, kingPos.r, kingPos.c, opp)) {
+      safety -= inTruce ? 220 : 180;
+    }
+
+    return safety;
+  }
+
+  /**
+   * Fast heuristic score for move ordering (before deeper search).
+   */
+  function scoreMoveQuick(state, move, player) {
+    let s = 0;
+    const opp = E.opponentOf(player);
+    if (move.kind === 'move') {
+      const mover = state.board[move.from.r][move.from.c];
+      const target = state.board[move.to.r][move.to.c];
+      if (target) {
+        // Capturing high-value target with low-value piece is top priority
+        s += getPieceBoardValue(target) * 2.2 - getPieceBoardValue(mover) * 0.25 + 600;
+      }
+      if (move.promote) {
+        s += 450;
+      }
+      // If King is currently on an enemy sightline during truce, moving King off or blocking helps
+      if (mover && mover.type === 'OU' && isSquareAttacked(state.board, move.from.r, move.from.c, opp)) {
+        s += 400;
+      }
+    } else {
+      // Drop: generally good to deploy pieces during truce or near enemy King after truce
+      const oppKing = findKingFast(state.board, opp);
+      const myKing = findKingFast(state.board, player);
+      s += BASE_VALUE[move.type] * 0.35;
+      if (E.isCurrentTurnInTruce(state) && myKing) {
+        const dMy = Math.abs(move.to.r - myKing.r) + Math.abs(move.to.c - myKing.c);
+        if (dMy <= 2) s += 180;
+      } else if (oppKing) {
+        const dOpp = Math.abs(move.to.r - oppKing.r) + Math.abs(move.to.c - oppKing.c);
+        if (dOpp <= 2) s += 260;
+      }
+    }
+    return s;
+  }
+
+  /**
+   * Apply a move temporarily on `board` without cloning whole state, returning undo info.
+   */
+  function applyBoardTemp(board, player, move) {
+    if (move.kind === 'move') {
+      const mover = board[move.from.r][move.from.c];
+      const captured = board[move.to.r][move.to.c];
+      const prevPromoted = mover.promoted;
+      board[move.from.r][move.from.c] = null;
+      board[move.to.r][move.to.c] = {
+        type: mover.type,
+        owner: player,
+        promoted: prevPromoted || !!move.promote,
+      };
+      return { kind: 'move', from: move.from, to: move.to, mover: mover, captured: captured };
+    } else {
+      board[move.to.r][move.to.c] = { type: move.type, owner: player, promoted: false };
+      return { kind: 'drop', to: move.to };
+    }
+  }
+
+  function undoBoardTemp(board, undo) {
+    if (undo.kind === 'move') {
+      board[undo.from.r][undo.from.c] = undo.mover;
+      board[undo.to.r][undo.to.c] = undo.captured;
+    } else {
+      board[undo.to.r][undo.to.c] = null;
+    }
+  }
+
+  /**
+   * Fast 1-ply opponent reply search (returns best score from `perspective`'s point of view
+   * assuming `opp` picks the reply that minimizes `perspective`'s score).
+   */
+  function searchOpponentReply(stateAfterMyMove, perspective, alpha, beta) {
+    const opp = stateAfterMyMove.turn;
+    const oppMoves = E.getLegalMoves(stateAfterMyMove, true);
+    if (oppMoves.length === 0) {
+      // Opponent has no legal moves -> checkmate/stalemate win for perspective!
+      return 95000 - stateAfterMyMove.ply;
+    }
+
+    // Order opponent moves and inspect top candidates (all captures/promotes + best positional)
+    const scored = oppMoves.map(function (m) {
+      return { move: m, q: scoreMoveQuick(stateAfterMyMove, m, opp) };
+    });
+    scored.sort(function (a, b) { return b.q - a.q; });
+
+    const limit = Math.min(scored.length, 16);
+    let minVal = Infinity;
+
+    for (let i = 0; i < limit; i++) {
+      const mv = scored[i].move;
+      const undo = applyBoardTemp(stateAfterMyMove.board, opp, mv);
+
+      // Update hand / deck temporarily for accurate evaluation
+      let capturedType = null;
+      if (mv.kind === 'move' && undo.captured) {
+        capturedType = undo.captured.type;
+        if (capturedType === 'OU') {
+          undoBoardTemp(stateAfterMyMove.board, undo);
+          return -95000 + stateAfterMyMove.ply;
+        }
+        stateAfterMyMove.decks[opp].push(capturedType);
+      } else if (mv.kind === 'drop') {
+        stateAfterMyMove.hands[opp][mv.type] -= 1;
+      }
+
+      const val = evaluateState(stateAfterMyMove, perspective);
+
+      // Undo temporary hand/deck changes
+      if (capturedType) {
+        stateAfterMyMove.decks[opp].pop();
+      } else if (mv.kind === 'drop') {
+        stateAfterMyMove.hands[opp][mv.type] += 1;
+      }
+      undoBoardTemp(stateAfterMyMove.board, undo);
+
+      if (val < minVal) minVal = val;
+      if (minVal < beta) beta = minVal;
+      if (beta <= alpha) break; // Alpha-beta cutoff!
+    }
+
+    return minVal;
+  }
+
+  /**
+   * Choose the best legal move for `state.turn`.
+   * options: { topK: 18, noise: 18, rng: Math.random }
+   */
+  function chooseMove(state, options) {
+    const opts = options || {};
+    const topK = opts.topK || 18;
+    const noise = typeof opts.noise === 'number' ? opts.noise : 18;
+    const rng = opts.rng || Math.random;
+
+    const legalMoves = E.getLegalMoves(state);
+    if (legalMoves.length === 0) return null;
+    if (legalMoves.length === 1) return legalMoves[0];
+
+    const player = state.turn;
+    const opp = E.opponentOf(player);
+
+    // Quick-order root moves
+    const ordered = legalMoves.map(function (m) {
+      return { move: m, q: scoreMoveQuick(state, m, player) };
+    });
+    ordered.sort(function (a, b) { return b.q - a.q; });
+
+    // Evaluate topK candidates + always include all captures/promotions
+    const candidates = [];
+    for (let i = 0; i < ordered.length; i++) {
+      const item = ordered[i];
+      const isTactical = item.q >= 400;
+      if (candidates.length < topK || isTactical) {
+        candidates.push(item.move);
+      }
+      if (candidates.length >= Math.max(topK + 10, 28)) break;
+    }
+
+    let bestMove = candidates[0];
+    let bestScore = -Infinity;
+    let alpha = -Infinity;
+    const beta = Infinity;
+
+    for (let i = 0; i < candidates.length; i++) {
+      const mv = candidates[i];
+      // Build lightweight next state (without random draw; expected draw is neutral across moves)
+      const sim = E.cloneState(state);
+      let capturedKing = false;
+
+      if (mv.kind === 'move') {
+        const mover = sim.board[mv.from.r][mv.from.c];
+        const target = sim.board[mv.to.r][mv.to.c];
+        if (target) {
+          if (target.type === 'OU') {
+            capturedKing = true;
+          } else {
+            sim.decks[player].push(target.type);
+          }
+        }
+        sim.board[mv.from.r][mv.from.c] = null;
+        sim.board[mv.to.r][mv.to.c] = {
+          type: mover.type,
+          owner: player,
+          promoted: mover.promoted || !!mv.promote,
+        };
+      } else {
+        sim.hands[player][mv.type] -= 1;
+        sim.board[mv.to.r][mv.to.c] = { type: mv.type, owner: player, promoted: false };
+      }
+
+      if (capturedKing) {
+        return mv;
+      }
+
+      sim.playerTurnsCompleted[player] += 1;
+      sim.turn = opp;
+      sim.ply += 1;
+
+      const replyScore = searchOpponentReply(sim, player, alpha, beta);
+      const jitter = noise > 0 ? (rng() - 0.5) * noise : 0;
+      const totalScore = replyScore + jitter;
+
+      if (totalScore > bestScore) {
+        bestScore = totalScore;
+        bestMove = mv;
+      }
+      if (replyScore > alpha) {
+        alpha = replyScore;
+      }
+    }
+
+    return bestMove;
+  }
+
+  /**
+   * Smart setup generator for AI (places King tucked in back with Gold/Silver nearby,
+   * and Rook/Bishop on active squares).
+   */
+  function generateSmartSetup(player, chosenFive, rng) {
+    const randomFn = rng || Math.random;
+    const isSente = player === E.SENTE;
+    const backRow = isSente ? 8 : 0;
+    const midRow = isSente ? 7 : 1;
+    const frontRow = isSente ? 6 : 2;
+
+    // Pick King side: left (cols 1..2), center-ish (4), or right (cols 6..7)
+    const kingCols = [1, 2, 4, 6, 7];
+    const kingC = kingCols[Math.floor(randomFn() * kingCols.length)];
+    const kingR = randomFn() < 0.75 ? backRow : midRow;
+
+    const used = {};
+    function mark(r, c) { used[r + ',' + c] = true; }
+    function isFree(r, c) { return r >= 0 && r <= 8 && c >= 0 && c <= 8 && !used[r + ',' + c]; }
+
+    const placements = [{ type: 'OU', r: kingR, c: kingC }];
+    mark(kingR, kingC);
+
+    function pickFromCandidates(cands) {
+      const free = cands.filter(function (sq) { return isFree(sq.r, sq.c); });
+      if (free.length > 0) {
+        const chosen = free[Math.floor(randomFn() * free.length)];
+        mark(chosen.r, chosen.c);
+        return chosen;
+      }
+      // Fallback: any free square in own territory
+      const all = [];
+      [backRow, midRow, frontRow].forEach(function (r) {
+        for (let c = 0; c < 9; c++) {
+          if (isFree(r, c)) all.push({ r: r, c: c });
+        }
+      });
+      const chosen = all[Math.floor(randomFn() * all.length)];
+      mark(chosen.r, chosen.c);
+      return chosen;
+    }
+
+    // Place Golds/Silvers near King, Rooks/Bishops on active files away from King
+    chosenFive.forEach(function (type) {
+      let sq;
+      if (type === 'KI' || type === 'GI') {
+        const near = [];
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nr = kingR + dr;
+            const nc = kingC + dc;
+            if (E.isOwnTerritory(player, nr) && nc >= 0 && nc <= 8) {
+              near.push({ r: nr, c: nc });
+            }
+          }
+        }
+        sq = pickFromCandidates(near);
+      } else if (type === 'HI' || type === 'KA') {
+        const active = [];
+        const rows = [midRow, frontRow];
+        rows.forEach(function (r) {
+          for (let c = 0; c < 9; c++) {
+            if (Math.abs(c - kingC) >= 2) active.push({ r: r, c: c });
+          }
+        });
+        sq = pickFromCandidates(active);
+      } else if (type === 'FU') {
+        const front = [];
+        for (let c = 0; c < 9; c++) front.push({ r: frontRow, c: c });
+        sq = pickFromCandidates(front);
+      } else {
+        const rear = [];
+        for (let c = 0; c < 9; c++) {
+          rear.push({ r: backRow, c: c });
+          rear.push({ r: midRow, c: c });
+        }
+        sq = pickFromCandidates(rear);
+      }
+      placements.push({ type: type, r: sq.r, c: sq.c });
+    });
+
+    return placements;
+  }
+
+  const DIFFICULTY_PRESETS = {
+    easy: { label: 'よわい', topK: 8, noise: 340, blunderChance: 0.25 },
+    normal: { label: 'ふつう', topK: 13, noise: 55, blunderChance: 0.05 },
+    hard: { label: 'つよい', topK: 20, noise: 8, blunderChance: 0 },
+  };
+
+  const CPU_DECK_STYLES = {
+    random: { label: 'おまかせ（毎回ちがう）', five: null },
+    strong: { label: '大駒＋金銀（王道）', five: ['HI', 'KA', 'KI', 'KI', 'GI'] },
+    defense: { label: '守り重視（堅陣）', five: ['HI', 'KI', 'KI', 'GI', 'GI'] },
+    balanced: { label: 'バランス型（歩混じり）', five: ['HI', 'KI', 'GI', 'FU', 'FU'] },
+    deckHeavy: { label: '駒山重視（手札爆弾）', five: ['FU', 'FU', 'FU', 'KE', 'KY'] },
+  };
+
+  function chooseMoveByDifficulty(state, difficulty, rng) {
+    const randomFn = rng || Math.random;
+    const preset = DIFFICULTY_PRESETS[difficulty] || DIFFICULTY_PRESETS.normal;
+    const legal = E.getLegalMoves(state);
+    if (legal.length === 0) return null;
+    if (legal.length === 1) return legal[0];
+
+    // On easy/normal, occasionally pick a random non-blunderish legal move for human-like feel
+    if (preset.blunderChance > 0 && randomFn() < preset.blunderChance) {
+      const idx = Math.floor(randomFn() * legal.length);
+      return legal[idx];
+    }
+    return chooseMove(state, { topK: preset.topK, noise: preset.noise, rng: randomFn });
+  }
+
+  function chooseCpuSetup(player, styleKey, rng) {
+    const randomFn = rng || Math.random;
+    let five = null;
+    if (styleKey && CPU_DECK_STYLES[styleKey] && CPU_DECK_STYLES[styleKey].five) {
+      five = CPU_DECK_STYLES[styleKey].five.slice();
+    } else {
+      // Pick one of the archetypal styles or a pure random 5 for variety
+      const styleKeys = ['strong', 'defense', 'balanced', 'deckHeavy', 'pureRandom'];
+      const picked = styleKeys[Math.floor(randomFn() * styleKeys.length)];
+      if (picked === 'pureRandom') {
+        const pool = [];
+        E.PIECE_ORDER.forEach(function (t) {
+          for (let i = 0; i < E.INITIAL_NON_KING_COUNTS[t]; i++) pool.push(t);
+        });
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(randomFn() * (i + 1));
+          const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+        }
+        five = pool.slice(0, 5);
+      } else {
+        five = CPU_DECK_STYLES[picked].five.slice();
+      }
+    }
+    return generateSmartSetup(player, five, randomFn);
+  }
+
+  return {
+    chooseMove: chooseMove,
+    chooseMoveByDifficulty: chooseMoveByDifficulty,
+    chooseCpuSetup: chooseCpuSetup,
+    evaluateState: evaluateState,
+    generateSmartSetup: generateSmartSetup,
+    BASE_VALUE: BASE_VALUE,
+    DIFFICULTY_PRESETS: DIFFICULTY_PRESETS,
+    CPU_DECK_STYLES: CPU_DECK_STYLES,
+  };
+});
+
+  </script>
+  <script>
+(function () {
+  'use strict';
+
+  const E = window.DeckShogiEngine;
+  const AI = window.DeckShogiAI;
+
+  // App Settings & Mode
+  let gameMode = 'cpu'; // 'cpu' | 'local'
+  let humanPlayer = E.SENTE; // used in 'cpu' mode
+  let cpuDifficulty = 'normal'; // 'easy' | 'normal' | 'hard'
+  let cpuDeckStyle = 'random';
+  let truceTurnsSetting = 5;
+
+  let setupPlayer = E.SENTE;
+  let sentePlacements = null;
+  let gotePlacements = null;
+
+  // Working setup state for current player
+  let setupSelectedCounts = createZeroPool();
+  let setupTrayItems = []; // [{ id, type, placed: {r, c} | null }]
+  let selectedTrayId = null;
+
+  // Match state
+  let gameState = null;
+  let undoStack = [];
+  let flipped = false; // false: Sente bottom, true: Gote bottom
+  let selectedBoardSquare = null; // { r, c }
+  let selectedHandType = null; // 'FU' | ...
+  let pendingPromotion = null; // { from, to, piece }
+  let cpuTimerId = null;
+  let cpuThinking = false;
+
+  // DOM References
+  const screens = {
+    title: document.getElementById('screen-title'),
+    curtain: document.getElementById('screen-curtain'),
+    setup: document.getElementById('screen-setup'),
+    match: document.getElementById('screen-match'),
+  };
+
+  const btnBackTitle = document.getElementById('btn-back-title');
+  const inputTruceTurns = document.getElementById('input-truce-turns');
+  const selectHumanSide = document.getElementById('select-human-side');
+  const selectCpuDifficulty = document.getElementById('select-cpu-difficulty');
+  const selectCpuStyle = document.getElementById('select-cpu-style');
+  const cpuThinkingPill = document.getElementById('cpu-thinking-pill');
+
+  // --- Helpers ---
+  function createZeroPool() {
+    const obj = {};
+    E.PIECE_ORDER.forEach(function (t) { obj[t] = 0; });
+    return obj;
+  }
+
+  function isCpuTurn() {
+    return gameMode === 'cpu' && gameState && !gameState.winner && gameState.turn !== humanPlayer;
+  }
+
+  function cancelCpuTimer() {
+    if (cpuTimerId !== null) {
+      clearTimeout(cpuTimerId);
+      cpuTimerId = null;
+    }
+    cpuThinking = false;
+  }
+
+  function readTitleSettings() {
+    truceTurnsSetting = Math.max(0, Math.min(10, parseInt(inputTruceTurns.value, 10) || 0));
+    inputTruceTurns.value = truceTurnsSetting;
+    cpuDifficulty = selectCpuDifficulty.value || 'normal';
+    cpuDeckStyle = selectCpuStyle.value || 'random';
+
+    const sideVal = selectHumanSide.value;
+    if (sideVal === 'R') {
+      humanPlayer = Math.random() < 0.5 ? E.SENTE : E.GOTE;
+    } else {
+      humanPlayer = sideVal === E.GOTE ? E.GOTE : E.SENTE;
+    }
+  }
+
+  function getPlayerDisplayName(player) {
+    const mark = player === E.SENTE ? '▲' : '△';
+    const base = player === E.SENTE ? '先手' : '後手';
+    if (gameMode === 'cpu') {
+      if (player === humanPlayer) {
+        return mark + ' あなた（' + base + '）';
+      }
+      const diffLabel = (AI.DIFFICULTY_PRESETS[cpuDifficulty] || AI.DIFFICULTY_PRESETS.normal).label;
+      return mark + ' CPU・' + diffLabel + '（' + base + '）';
+    }
+    return mark + ' ' + base;
+  }
+
+  function showScreen(name) {
+    if (name !== 'match') {
+      cancelCpuTimer();
+    }
+    Object.keys(screens).forEach(function (k) {
+      screens[k].classList.toggle('hidden', k !== name);
+    });
+    btnBackTitle.classList.toggle('hidden', name === 'title');
+  }
+
+  function getSelectedFiveList() {
+    const list = [];
+    E.PIECE_ORDER.forEach(function (t) {
+      for (let i = 0; i < setupSelectedCounts[t]; i++) {
+        list.push(t);
+      }
+    });
+    return list;
+  }
+
+  function syncTrayWithSelection() {
+    const desiredTypes = ['OU'].concat(getSelectedFiveList());
+    const remainingPool = setupTrayItems.slice();
+    const nextTray = [];
+    let uidCounter = 1;
+
+    desiredTypes.forEach(function (type) {
+      const existingIdx = remainingPool.findIndex(function (item) {
+        return item.type === type;
+      });
+      if (existingIdx !== -1) {
+        nextTray.push(remainingPool.splice(existingIdx, 1)[0]);
+      } else {
+        nextTray.push({
+          id: type + '_' + Date.now() + '_' + (uidCounter++),
+          type: type,
+          placed: null,
+        });
+      }
+    });
+
+    setupTrayItems = nextTray;
+    if (!setupTrayItems.some(function (it) { return it.id === selectedTrayId && !it.placed; })) {
+      const firstUnplaced = setupTrayItems.find(function (it) { return !it.placed; });
+      selectedTrayId = firstUnplaced ? firstUnplaced.id : null;
+    }
+  }
+
+  // --- Curtain & Setup Flow ---
+  function openCurtainFor(player) {
+    setupPlayer = player;
+    const isSente = player === E.SENTE;
+    document.getElementById('curtain-badge').textContent = isSente ? 'ステップ 1 / 2' : 'ステップ 2 / 2';
+    document.getElementById('curtain-title').textContent = isSente
+      ? '先手（▲）の初期配置'
+      : '後手（△）の初期配置';
+    document.getElementById('curtain-desc').textContent = isSente
+      ? '後手の方は画面を見ないようにしてください。準備ができたら先手の駒選び＆配置を始めます。'
+      : '先手の配置が完了しました！先手の方は画面を見ないでください。準備ができたら後手の配置を始めます。';
+    showScreen('curtain');
+  }
+
+  function beginSetupFor(player) {
+    setupPlayer = player;
+    setupSelectedCounts = createZeroPool();
+    setupTrayItems = [];
+    selectedTrayId = null;
+    applyPreset('strong');
+    showScreen('setup');
+    renderSetup();
+  }
+
+  function applyPreset(presetName) {
+    setupSelectedCounts = createZeroPool();
+    if (presetName === 'strong') {
+      setupSelectedCounts.HI = 1;
+      setupSelectedCounts.KA = 1;
+      setupSelectedCounts.KI = 2;
+      setupSelectedCounts.GI = 1;
+    } else if (presetName === 'defense') {
+      setupSelectedCounts.KI = 2;
+      setupSelectedCounts.GI = 2;
+      setupSelectedCounts.HI = 1;
+    } else if (presetName === 'deckHeavy') {
+      setupSelectedCounts.FU = 3;
+      setupSelectedCounts.KE = 1;
+      setupSelectedCounts.KY = 1;
+    } else if (presetName === 'random5') {
+      const pool = [];
+      E.PIECE_ORDER.forEach(function (t) {
+        for (let i = 0; i < E.INITIAL_NON_KING_COUNTS[t]; i++) pool.push(t);
+      });
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+      }
+      pool.slice(0, 5).forEach(function (t) {
+        setupSelectedCounts[t] += 1;
+      });
+    }
+    syncTrayWithSelection();
+    renderSetup();
+  }
+
+  function randomPlaceCurrentSetup() {
+    const five = getSelectedFiveList();
+    if (five.length !== 5) {
+      applyPreset('random5');
+    }
+    const finalFive = getSelectedFiveList();
+    const placedList = E.generateRandomSetup(setupPlayer, finalFive);
+    setupTrayItems = placedList.map(function (p, idx) {
+      return {
+        id: p.type + '_rnd_' + idx,
+        type: p.type,
+        placed: { r: p.r, c: p.c },
+      };
+    });
+    selectedTrayId = null;
+    renderSetup();
+  }
+
+  function renderCoords(topEl, rightEl, isFlipped) {
+    topEl.innerHTML = '';
+    rightEl.innerHTML = '';
+    for (let i = 0; i < 9; i++) {
+      const col = isFlipped ? 8 - i : i;
+      const d = document.createElement('div');
+      d.textContent = E.FILE_LABELS[col];
+      topEl.appendChild(d);
+    }
+    for (let i = 0; i < 9; i++) {
+      const row = isFlipped ? 8 - i : i;
+      const d = document.createElement('div');
+      d.textContent = E.RANK_LABELS[row];
+      rightEl.appendChild(d);
+    }
+  }
+
+  function renderSetup() {
+    const isSente = setupPlayer === E.SENTE;
+    const viewFlipped = !isSente;
+
+    if (gameMode === 'cpu') {
+      document.getElementById('setup-title').textContent =
+        'あなたの初期選択・配置（' + (isSente ? '先手 ▲' : '後手 △') + '）';
+      document.getElementById('setup-subtitle').textContent =
+        '王将と選んだ5枚を自陣3段以内に配置してください。確定するとCPUの配置も公開され、すぐに対局が始まります。';
+    } else {
+      document.getElementById('setup-title').textContent = isSente
+        ? '先手（▲）の初期選択・配置'
+        : '後手（△）の初期選択・配置';
+      document.getElementById('setup-subtitle').textContent =
+        '王将以外の19枚から5枚を選び、王将と合わせた6枚を自陣3段以内に配置してください。';
+    }
+
+    const selectedFive = getSelectedFiveList();
+    document.getElementById('setup-select-count').textContent = selectedFive.length + ' / 5 枚';
+
+    // Pool grid
+    const poolGrid = document.getElementById('setup-pool-grid');
+    poolGrid.innerHTML = '';
+    E.PIECE_ORDER.forEach(function (t) {
+      const maxCount = E.INITIAL_NON_KING_COUNTS[t];
+      const cur = setupSelectedCounts[t];
+      const item = document.createElement('div');
+      item.className = 'pool-item';
+
+      const left = document.createElement('div');
+      left.innerHTML = '<span class="pool-piece-name">' + E.PIECE_INFO[t].name + '</span>' +
+        '<span class="pool-piece-meta">/' + maxCount + '</span>';
+
+      const right = document.createElement('div');
+      right.className = 'counter-btns';
+
+      const btnMinus = document.createElement('button');
+      btnMinus.textContent = '−';
+      btnMinus.disabled = cur <= 0;
+      btnMinus.addEventListener('click', function () {
+        setupSelectedCounts[t] -= 1;
+        syncTrayWithSelection();
+        renderSetup();
+      });
+
+      const val = document.createElement('span');
+      val.className = 'counter-val';
+      val.textContent = cur;
+
+      const btnPlus = document.createElement('button');
+      btnPlus.textContent = '+';
+      btnPlus.disabled = cur >= maxCount || selectedFive.length >= 5;
+      btnPlus.addEventListener('click', function () {
+        setupSelectedCounts[t] += 1;
+        syncTrayWithSelection();
+        renderSetup();
+      });
+
+      right.appendChild(btnMinus);
+      right.appendChild(val);
+      right.appendChild(btnPlus);
+      item.appendChild(left);
+      item.appendChild(right);
+      poolGrid.appendChild(item);
+    });
+
+    // Tray
+    const trayEl = document.getElementById('setup-tray');
+    trayEl.innerHTML = '';
+    const placedCount = setupTrayItems.filter(function (it) { return !!it.placed; }).length;
+    document.getElementById('setup-placed-count').textContent = placedCount + ' / 6 枚';
+
+    setupTrayItems.forEach(function (it) {
+      const chip = document.createElement('button');
+      chip.className = 'tray-chip';
+      if (it.placed) chip.classList.add('placed');
+      if (it.id === selectedTrayId && !it.placed) chip.classList.add('selected');
+      chip.textContent = it.type === 'OU' && !isSente ? '玉' : E.PIECE_INFO[it.type].name;
+      chip.title = it.placed ? '配置済み（盤面の駒をクリックで戻せます）' : 'クリックして盤面の自陣に配置';
+      chip.addEventListener('click', function () {
+        if (it.placed) {
+          it.placed = null;
+          selectedTrayId = it.id;
+        } else {
+          selectedTrayId = it.id;
+        }
+        renderSetup();
+      });
+      trayEl.appendChild(chip);
+    });
+
+    // Deck preview
+    const deckPreview = document.getElementById('setup-deck-preview');
+    if (selectedFive.length === 5) {
+      const deck = E.buildDeckFromSelection(selectedFive);
+      const counts = E.getDeckCounts(deck);
+      const parts = [];
+      E.PIECE_ORDER.forEach(function (t) {
+        if (counts[t] > 0) parts.push(E.PIECE_INFO[t].name + '×' + counts[t]);
+      });
+      deckPreview.innerHTML = '<strong>駒山に入る14枚：</strong>' + parts.join(' / ');
+    } else {
+      deckPreview.textContent = 'あと ' + (5 - selectedFive.length) + ' 枚選ぶと駒山の内容が確定します。';
+    }
+
+    const btnConfirm = document.getElementById('btn-setup-confirm');
+    btnConfirm.disabled = !(selectedFive.length === 5 && placedCount === 6);
+
+    // Setup Board
+    renderCoords(
+      document.getElementById('setup-top-coords'),
+      document.getElementById('setup-right-coords'),
+      viewFlipped
+    );
+    const boardEl = document.getElementById('setup-board');
+    boardEl.innerHTML = '';
+
+    for (let vr = 0; vr < 9; vr++) {
+      for (let vc = 0; vc < 9; vc++) {
+        const r = viewFlipped ? 8 - vr : vr;
+        const c = viewFlipped ? 8 - vc : vc;
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+
+        const isOwn = E.isOwnTerritory(setupPlayer, r);
+        cell.classList.add(isOwn ? 'territory-own' : 'territory-locked');
+        if (vr === 6) {
+          cell.classList.add('truce-border-top');
+        }
+
+        const placedItem = setupTrayItems.find(function (it) {
+          return it.placed && it.placed.r === r && it.placed.c === c;
+        });
+
+        if (placedItem) {
+          const pieceEl = document.createElement('div');
+          pieceEl.className = 'piece';
+          pieceEl.textContent = placedItem.type === 'OU' && !isSente
+            ? '玉'
+            : E.PIECE_INFO[placedItem.type].name;
+          cell.appendChild(pieceEl);
+        }
+
+        cell.addEventListener('click', function () {
+          if (!isOwn) return;
+          if (placedItem) {
+            placedItem.placed = null;
+            selectedTrayId = placedItem.id;
+            renderSetup();
+            return;
+          }
+          if (!selectedTrayId) {
+            const firstUnplaced = setupTrayItems.find(function (it) { return !it.placed; });
+            if (!firstUnplaced) return;
+            selectedTrayId = firstUnplaced.id;
+          }
+          const active = setupTrayItems.find(function (it) { return it.id === selectedTrayId; });
+          if (active && !active.placed) {
+            active.placed = { r: r, c: c };
+            const nextUnplaced = setupTrayItems.find(function (it) { return !it.placed; });
+            selectedTrayId = nextUnplaced ? nextUnplaced.id : null;
+            renderSetup();
+          }
+        });
+
+        boardEl.appendChild(cell);
+      }
+    }
+  }
+
+  function confirmCurrentSetup() {
+    const placements = setupTrayItems.map(function (it) {
+      return { type: it.type, r: it.placed.r, c: it.placed.c };
+    });
+    const check = E.validatePlacement(setupPlayer, placements);
+    if (!check.valid) {
+      alert(check.reason);
+      return;
+    }
+
+    if (gameMode === 'cpu') {
+      const cpuPlayer = E.opponentOf(humanPlayer);
+      const cpuSetup = AI.chooseCpuSetup(cpuPlayer, cpuDeckStyle);
+      if (humanPlayer === E.SENTE) {
+        sentePlacements = placements;
+        gotePlacements = cpuSetup;
+      } else {
+        sentePlacements = cpuSetup;
+        gotePlacements = placements;
+      }
+      startMatch();
+      return;
+    }
+
+    if (setupPlayer === E.SENTE) {
+      sentePlacements = placements;
+      openCurtainFor(E.GOTE);
+    } else {
+      gotePlacements = placements;
+      startMatch();
+    }
+  }
+
+  // --- Match Flow ---
+  function startMatch() {
+    cancelCpuTimer();
+    gameState = E.createGame(sentePlacements, gotePlacements, {
+      truceTurns: truceTurnsSetting,
+    });
+    undoStack = [];
+    // In CPU mode, always place human's camp at bottom
+    flipped = gameMode === 'cpu' ? humanPlayer === E.GOTE : false;
+    selectedBoardSquare = null;
+    selectedHandType = null;
+    pendingPromotion = null;
+    showScreen('match');
+    renderMatch();
+    scheduleCpuIfNeeded();
+  }
+
+  function clearSelection() {
+    selectedBoardSquare = null;
+    selectedHandType = null;
+  }
+
+  function scheduleCpuIfNeeded() {
+    cancelCpuTimer();
+    if (!isCpuTurn()) return;
+    cpuThinking = true;
+    renderMatch();
+
+    cpuTimerId = setTimeout(function () {
+      cpuTimerId = null;
+      if (!isCpuTurn()) {
+        cpuThinking = false;
+        renderMatch();
+        return;
+      }
+      const mv = AI.chooseMoveByDifficulty(gameState, cpuDifficulty);
+      cpuThinking = false;
+      if (!mv) {
+        renderMatch();
+        return;
+      }
+      executeMove(mv);
+    }, 420);
+  }
+
+  function executeMove(move) {
+    undoStack.push(E.cloneState(gameState));
+    gameState = E.applyMove(gameState, move);
+    clearSelection();
+    renderMatch();
+    if (gameState.winner) {
+      showGameOverModal();
+    } else {
+      scheduleCpuIfNeeded();
+    }
+  }
+
+  function renderMatch() {
+    if (!gameState) return;
+    const legalMoves = E.getLegalMoves(gameState);
+    const turn = gameState.turn;
+    const inTruce = E.isCurrentTurnInTruce(gameState);
+    const playerTurnNum = E.getPlayerTurnNumber(gameState, turn);
+    const cpuNow = isCpuTurn();
+
+    // Status bar
+    const turnName = getPlayerDisplayName(turn);
+    document.getElementById('match-turn-text').textContent = gameState.winner
+      ? getPlayerDisplayName(gameState.winner) + ' の勝利！'
+      : turnName + ' の手番';
+    document.getElementById('match-ply-text').textContent =
+      '（通算 ' + gameState.ply + '手目 ／ ' + (turn === E.SENTE ? '先手' : '後手') + ' ' + playerTurnNum + 'ターン目）';
+    cpuThinkingPill.classList.toggle('hidden', !cpuThinking);
+
+    const phasePill = document.getElementById('match-phase-pill');
+    if (gameState.truceTurns === 0 || !inTruce) {
+      phasePill.className = 'phase-pill open';
+      phasePill.textContent = '全面開戦中（盤面全体で移動・駒打ち可）';
+    } else {
+      const remS = Math.max(0, gameState.truceTurns - gameState.playerTurnsCompleted.S);
+      const remG = Math.max(0, gameState.truceTurns - gameState.playerTurnsCompleted.G);
+      phasePill.className = 'phase-pill truce';
+      phasePill.textContent = '準備フェーズ（自陣3段限定）残り 先手' + remS + '手 / 後手' + remG + '手';
+    }
+
+    // Banners
+    const bannersEl = document.getElementById('match-banners');
+    bannersEl.innerHTML = '';
+
+    if (gameState.lastDraw && gameState.lastDraw.ply === gameState.ply) {
+      const b = document.createElement('div');
+      b.className = 'banner banner-draw';
+      const who = getPlayerDisplayName(gameState.lastDraw.player);
+      if (gameState.lastDraw.type) {
+        b.textContent = '駒山ドロー：' + who + ' は【' + E.PIECE_INFO[gameState.lastDraw.type].fullName + '】を引いて持ち駒に加えました！';
+      } else {
+        b.textContent = '駒山ドロー：' + who + ' の駒山は0枚のためドローなしです。';
+      }
+      bannersEl.appendChild(b);
+    } else if (gameState.ply === 1) {
+      const b = document.createElement('div');
+      b.className = 'banner banner-draw';
+      b.textContent = '対局開始！お互いの初期配置が公開されました（先手1手目はドローなし）。';
+      bannersEl.appendChild(b);
+    }
+
+    if (gameState.truceTurns > 0 && gameState.ply === gameState.truceTurns * 2 + 1) {
+      const b = document.createElement('div');
+      b.className = 'banner banner-danger';
+      b.textContent = '準備フェーズ終了！この手から全面開戦（敵陣への移動・駒打ち解禁）です！';
+      bannersEl.appendChild(b);
+    }
+
+    if (!gameState.winner) {
+      const opp = E.opponentOf(turn);
+      const oppInTruceNext = E.isPlayerInTruce(gameState, opp);
+      if (E.isInCheck(gameState, turn)) {
+        const b = document.createElement('div');
+        b.className = 'banner banner-danger';
+        if (inTruce && !oppInTruceNext) {
+          b.textContent = '警告：次の相手ターンから全面開戦です！相手の駒の利きが王将に通っているため、この手で必ず回避してください！';
+        } else {
+          b.textContent = '王手がかかっています！王手を回避してください。';
+        }
+        bannersEl.appendChild(b);
+      } else if (inTruce && E.isKingInLineOfSight(gameState, turn)) {
+        const b = document.createElement('div');
+        b.className = 'banner banner-warn';
+        b.textContent = '注意：現在は準備フェーズですが、相手の飛車・角・香の利きが王将のラインに通っています（開戦までに回避推奨）。';
+        bannersEl.appendChild(b);
+      }
+    }
+
+    // Side panels
+    const topPlayer = flipped ? E.SENTE : E.GOTE;
+    const bottomPlayer = flipped ? E.GOTE : E.SENTE;
+    renderPlayerPanel('top', topPlayer);
+    renderPlayerPanel('bottom', bottomPlayer);
+
+    // Rule memo
+    const ruleNote = document.getElementById('match-rule-note');
+    ruleNote.innerHTML =
+      '<div>・モード：<strong>' + (gameMode === 'cpu' ? 'CPU対戦' : '2人交互プレイ') + '</strong></div>' +
+      '<div>・準備フェーズ：双方 <strong>' + gameState.truceTurns + '手目</strong> まで自陣3段限定</div>' +
+      '<div>・手番開始時：駒山からランダム1枚ドロー（先手1手目除く）</div>' +
+      '<div>・駒取り：取った駒は成りを解除して自分の駒山へ</div>' +
+      '<div>・駒山ボタンで残り枚数の内訳を確認できます</div>';
+
+    // Board
+    renderCoords(
+      document.getElementById('match-top-coords'),
+      document.getElementById('match-right-coords'),
+      flipped
+    );
+    const boardEl = document.getElementById('match-board');
+    boardEl.innerHTML = '';
+
+    const targetMap = {};
+    if (!cpuNow) {
+      if (selectedBoardSquare) {
+        legalMoves.forEach(function (m) {
+          if (m.kind === 'move' && m.from.r === selectedBoardSquare.r && m.from.c === selectedBoardSquare.c) {
+            const key = m.to.r + ',' + m.to.c;
+            if (!targetMap[key]) targetMap[key] = [];
+            targetMap[key].push(m);
+          }
+        });
+      } else if (selectedHandType) {
+        legalMoves.forEach(function (m) {
+          if (m.kind === 'drop' && m.type === selectedHandType) {
+            const key = m.to.r + ',' + m.to.c;
+            targetMap[key] = [m];
+          }
+        });
+      }
+    }
+
+    const activeCheck = !gameState.winner && E.isInCheck(gameState, turn);
+    const activeSightline = !gameState.winner && !activeCheck && inTruce && E.isKingInLineOfSight(gameState, turn);
+
+    for (let vr = 0; vr < 9; vr++) {
+      for (let vc = 0; vc < 9; vc++) {
+        const r = flipped ? 8 - vr : vr;
+        const c = flipped ? 8 - vc : vc;
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+
+        if (inTruce && !gameState.winner) {
+          const own = E.isOwnTerritory(turn, r);
+          cell.classList.add(own ? 'territory-own' : 'territory-locked');
+          const isBottomSide = (turn === E.SENTE && !flipped) || (turn === E.GOTE && flipped);
+          if (isBottomSide && vr === 6) cell.classList.add('truce-border-top');
+          if (!isBottomSide && vr === 2) cell.classList.add('truce-border-bottom');
+        }
+
+        if (gameState.lastMove) {
+          const lm = gameState.lastMove;
+          if ((lm.to.r === r && lm.to.c === c) || (lm.from && lm.from.r === r && lm.from.c === c)) {
+            cell.classList.add('last-move');
+          }
+        }
+
+        if (!cpuNow && selectedBoardSquare && selectedBoardSquare.r === r && selectedBoardSquare.c === c) {
+          cell.classList.add('selected');
+        }
+
+        const piece = gameState.board[r][c];
+        const key = r + ',' + c;
+        if (targetMap[key]) {
+          if (piece) {
+            cell.classList.add('legal-capture');
+          } else {
+            cell.classList.add('legal-move');
+          }
+        }
+
+        if (piece && piece.type === 'OU' && piece.owner === turn) {
+          if (activeCheck) cell.classList.add('in-check');
+          else if (activeSightline) cell.classList.add('sightline-warn');
+        }
+
+        if (piece) {
+          const pieceEl = document.createElement('div');
+          pieceEl.className = 'piece';
+          if (piece.promoted) pieceEl.classList.add('promoted');
+          const facingDown = flipped ? piece.owner === E.SENTE : piece.owner === E.GOTE;
+          if (facingDown) pieceEl.classList.add('gote-facing');
+          pieceEl.textContent = E.getPieceLabel(piece);
+          cell.appendChild(pieceEl);
+        }
+
+        cell.addEventListener('click', function () {
+          onBoardCellClick(r, c, targetMap);
+        });
+
+        boardEl.appendChild(cell);
+      }
+    }
+
+    // History log
+    const historyEl = document.getElementById('history-list');
+    historyEl.innerHTML = '';
+    document.getElementById('history-count').textContent = gameState.history.length + '手';
+    for (let i = gameState.history.length - 1; i >= 0; i--) {
+      const h = gameState.history[i];
+      const div = document.createElement('div');
+      div.className = 'history-entry';
+      div.innerHTML = '<div>' + h.text + '</div>' +
+        (h.drawText ? '<div class="history-draw">' + h.drawText + '</div>' : '');
+      historyEl.appendChild(div);
+    }
+
+    // Controls
+    const canUndo = gameMode === 'cpu'
+      ? undoStack.some(function (st) { return st.turn === humanPlayer; })
+      : undoStack.length > 0;
+    document.getElementById('btn-undo').disabled = !canUndo;
+    document.getElementById('btn-resign').disabled = !!gameState.winner;
+  }
+
+  function renderPlayerPanel(slot, player) {
+    const isActive = !gameState.winner && gameState.turn === player;
+    const isControllable = isActive && !(gameMode === 'cpu' && player !== humanPlayer);
+    const card = document.getElementById('card-player-' + slot);
+    card.classList.toggle('active-turn', isActive);
+
+    document.getElementById('label-player-' + slot).textContent = getPlayerDisplayName(player);
+
+    const deckBtn = document.getElementById('btn-deck-' + slot);
+    deckBtn.textContent = '駒山 ' + gameState.decks[player].length + '枚';
+    deckBtn.onclick = function () {
+      openDeckModal(player);
+    };
+
+    const handEl = document.getElementById('hand-' + slot);
+    handEl.innerHTML = '';
+    const hand = gameState.hands[player];
+    let any = false;
+    E.PIECE_ORDER.forEach(function (t) {
+      if (hand[t] > 0) {
+        any = true;
+        const btn = document.createElement('button');
+        btn.className = 'hand-piece-btn';
+        if (isControllable && selectedHandType === t) {
+          btn.classList.add('selected');
+        }
+        btn.disabled = !isControllable;
+        btn.innerHTML = '<span class="hand-kanji">' + E.PIECE_INFO[t].name + '</span>' +
+          (hand[t] > 1 ? '<span class="hand-count">×' + hand[t] + '</span>' : '');
+        btn.addEventListener('click', function () {
+          if (!isControllable) return;
+          if (selectedHandType === t) {
+            selectedHandType = null;
+          } else {
+            selectedBoardSquare = null;
+            selectedHandType = t;
+          }
+          renderMatch();
+        });
+        handEl.appendChild(btn);
+      }
+    });
+    if (!any) {
+      const empty = document.createElement('span');
+      empty.className = 'hand-empty';
+      empty.textContent = 'なし';
+      handEl.appendChild(empty);
+    }
+  }
+
+  function onBoardCellClick(r, c, targetMap) {
+    if (!gameState || gameState.winner || isCpuTurn()) return;
+    const key = r + ',' + c;
+    const candidateMoves = targetMap[key];
+
+    if (candidateMoves && candidateMoves.length > 0) {
+      if (candidateMoves.length === 1) {
+        executeMove(candidateMoves[0]);
+      } else {
+        const piece = gameState.board[selectedBoardSquare.r][selectedBoardSquare.c];
+        openPromotionModal(selectedBoardSquare, { r: r, c: c }, piece);
+      }
+      return;
+    }
+
+    const piece = gameState.board[r][c];
+    if (piece && piece.owner === gameState.turn) {
+      if (selectedBoardSquare && selectedBoardSquare.r === r && selectedBoardSquare.c === c) {
+        clearSelection();
+      } else {
+        selectedHandType = null;
+        selectedBoardSquare = { r: r, c: c };
+      }
+      renderMatch();
+    } else {
+      clearSelection();
+      renderMatch();
+    }
+  }
+
+  // --- Modals ---
+  function openPromotionModal(from, to, piece) {
+    pendingPromotion = { from: from, to: to, piece: piece };
+    const info = E.PIECE_INFO[piece.type];
+    document.getElementById('promo-desc').textContent =
+      E.formatSquare(to.r, to.c) + ' へ移動しました。' + info.fullName + ' を成りますか？';
+    document.getElementById('promo-preview-yes').textContent = info.promotedName;
+    document.getElementById('promo-preview-no').textContent = info.name;
+    document.getElementById('modal-promote').classList.remove('hidden');
+  }
+
+  function closePromotionModal() {
+    pendingPromotion = null;
+    document.getElementById('modal-promote').classList.add('hidden');
+  }
+
+  function openDeckModal(player) {
+    const title = getPlayerDisplayName(player) + 'の駒山（残り ' + gameState.decks[player].length + '枚）';
+    document.getElementById('deck-modal-title').textContent = title;
+    const counts = E.getDeckCounts(gameState.decks[player]);
+    const grid = document.getElementById('deck-modal-grid');
+    grid.innerHTML = '';
+    let hasAny = false;
+    E.PIECE_ORDER.forEach(function (t) {
+      if (counts[t] > 0) {
+        hasAny = true;
+        const item = document.createElement('div');
+        item.className = 'deck-modal-item';
+        item.innerHTML = '<span>' + E.PIECE_INFO[t].fullName + '（' + E.PIECE_INFO[t].name + '）</span><strong>' + counts[t] + ' 枚</strong>';
+        grid.appendChild(item);
+      }
+    });
+    if (!hasAny) {
+      const item = document.createElement('div');
+      item.style.gridColumn = '1 / -1';
+      item.style.textAlign = 'center';
+      item.style.color = 'var(--text-muted)';
+      item.textContent = '駒山は空です。';
+      grid.appendChild(item);
+    }
+    document.getElementById('modal-deck').classList.remove('hidden');
+  }
+
+  function showGameOverModal() {
+    document.getElementById('gameover-title').textContent = getPlayerDisplayName(gameState.winner) + ' の勝利！';
+    document.getElementById('gameover-desc').textContent =
+      '決着理由：' + gameState.winReason + '（通算 ' + gameState.history.length + '手）';
+    document.getElementById('modal-gameover').classList.remove('hidden');
+  }
+
+  // --- Event Listeners ---
+  btnBackTitle.addEventListener('click', function () {
+    showScreen('title');
+  });
+
+  // Start CPU mode (with human setup)
+  document.getElementById('btn-start-cpu').addEventListener('click', function () {
+    gameMode = 'cpu';
+    readTitleSettings();
+    sentePlacements = null;
+    gotePlacements = null;
+    beginSetupFor(humanPlayer);
+  });
+
+  // Quick CPU mode (random setup for human, smart setup for CPU)
+  document.getElementById('btn-quick-cpu').addEventListener('click', function () {
+    gameMode = 'cpu';
+    readTitleSettings();
+    const cpuPlayer = E.opponentOf(humanPlayer);
+    const humanSetup = E.generateRandomSetup(humanPlayer, ['HI', 'KA', 'KI', 'KI', 'GI']);
+    const cpuSetup = AI.chooseCpuSetup(cpuPlayer, cpuDeckStyle);
+    if (humanPlayer === E.SENTE) {
+      sentePlacements = humanSetup;
+      gotePlacements = cpuSetup;
+    } else {
+      sentePlacements = cpuSetup;
+      gotePlacements = humanSetup;
+    }
+    startMatch();
+  });
+
+  // Start Local 2P mode
+  document.getElementById('btn-start-setup').addEventListener('click', function () {
+    gameMode = 'local';
+    readTitleSettings();
+    sentePlacements = null;
+    gotePlacements = null;
+    openCurtainFor(E.SENTE);
+  });
+
+  document.getElementById('btn-curtain-go').addEventListener('click', function () {
+    beginSetupFor(setupPlayer);
+  });
+
+  document.querySelectorAll('[data-preset]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      applyPreset(btn.getAttribute('data-preset'));
+    });
+  });
+
+  document.getElementById('btn-setup-random-place').addEventListener('click', function () {
+    randomPlaceCurrentSetup();
+  });
+
+  document.getElementById('btn-setup-clear-board').addEventListener('click', function () {
+    setupTrayItems.forEach(function (it) { it.placed = null; });
+    selectedTrayId = setupTrayItems.length > 0 ? setupTrayItems[0].id : null;
+    renderSetup();
+  });
+
+  document.getElementById('btn-setup-confirm').addEventListener('click', function () {
+    confirmCurrentSetup();
+  });
+
+  document.getElementById('btn-undo').addEventListener('click', function () {
+    if (undoStack.length === 0) return;
+    cancelCpuTimer();
+    if (gameMode === 'cpu') {
+      // Pop back until it's the human player's turn
+      while (undoStack.length > 0) {
+        const prev = undoStack.pop();
+        if (prev.turn === humanPlayer) {
+          gameState = prev;
+          break;
+        }
+      }
+    } else {
+      gameState = undoStack.pop();
+    }
+    clearSelection();
+    renderMatch();
+  });
+
+  document.getElementById('btn-flip').addEventListener('click', function () {
+    flipped = !flipped;
+    renderMatch();
+  });
+
+  document.getElementById('btn-resign').addEventListener('click', function () {
+    if (!gameState || gameState.winner) return;
+    const resigner = gameMode === 'cpu' ? humanPlayer : gameState.turn;
+    const who = getPlayerDisplayName(resigner);
+    if (confirm(who + 'が投了しますか？')) {
+      cancelCpuTimer();
+      undoStack.push(E.cloneState(gameState));
+      gameState = E.resign(gameState, resigner);
+      renderMatch();
+      showGameOverModal();
+    }
+  });
+
+  document.getElementById('btn-new-game').addEventListener('click', function () {
+    if (confirm('現在の対局を終了してタイトル画面に戻りますか？')) {
+      showScreen('title');
+    }
+  });
+
+  document.getElementById('btn-promo-yes').addEventListener('click', function () {
+    if (!pendingPromotion) return;
+    const move = {
+      kind: 'move',
+      from: pendingPromotion.from,
+      to: pendingPromotion.to,
+      promote: true,
+    };
+    closePromotionModal();
+    executeMove(move);
+  });
+
+  document.getElementById('btn-promo-no').addEventListener('click', function () {
+    if (!pendingPromotion) return;
+    const move = {
+      kind: 'move',
+      from: pendingPromotion.from,
+      to: pendingPromotion.to,
+      promote: false,
+    };
+    closePromotionModal();
+    executeMove(move);
+  });
+
+  document.getElementById('btn-deck-close').addEventListener('click', function () {
+    document.getElementById('modal-deck').classList.add('hidden');
+  });
+
+  document.getElementById('btn-gameover-rematch').addEventListener('click', function () {
+    document.getElementById('modal-gameover').classList.add('hidden');
+    sentePlacements = null;
+    gotePlacements = null;
+    if (gameMode === 'cpu') {
+      readTitleSettings();
+      beginSetupFor(humanPlayer);
+    } else {
+      openCurtainFor(E.SENTE);
+    }
+  });
+
+  document.getElementById('btn-gameover-close').addEventListener('click', function () {
+    document.getElementById('modal-gameover').classList.add('hidden');
+  });
+
+  document.getElementById('modal-deck').addEventListener('click', function (ev) {
+    if (ev.target === ev.currentTarget) {
+      ev.currentTarget.classList.add('hidden');
+    }
+  });
+})();
+
+  </script>
 </body>
 </html>
