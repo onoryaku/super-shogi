@@ -3,7 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>駒山将棋（プロトタイプ）</title>
+  <title>駒山将棋 ― 初期配置×デッキ構築アレンジ将棋</title>
+  <meta name="description" content="王将＋選んだ5枚を秘密裏に初期配置し、駒山（山札）からのドローで戦うデッキ構築型アレンジ将棋。ブラウザですぐ遊べます。" />
+  <meta name="theme-color" content="#d9a54c" />
+  <meta property="og:title" content="駒山将棋（Deck Shogi）" />
+  <meta property="og:description" content="王将＋選んだ5枚で陣形を組み、駒山（山札）からの引きで戦うデッキ構築型アレンジ将棋。インストール不要ですぐ対戦できます。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://onoryaku.github.io/super-shogi/" />
+  <meta property="og:locale" content="ja_JP" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23181512'/%3E%3Cpolygon points='32,6 52,16 56,56 8,56 12,16' fill='%23f6dfad' stroke='%23c49c57' stroke-width='2.5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='28' font-weight='bold' font-family='serif' fill='%231f170f'%3E%E7%8E%8B%3C/text%3E%3C/svg%3E" />
   <style>
 :root {
   --bg-deep: #181512;
@@ -601,6 +610,27 @@ body {
   background: rgba(40, 26, 12, 0.28);
 }
 
+.cell.nifu-blocked {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(201, 59, 59, 0.16),
+    rgba(201, 59, 59, 0.16) 5px,
+    rgba(40, 26, 12, 0.24) 5px,
+    rgba(40, 26, 12, 0.24) 10px
+  );
+  cursor: not-allowed;
+}
+
+.cell.nifu-blocked:hover {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(201, 59, 59, 0.26),
+    rgba(201, 59, 59, 0.26) 5px,
+    rgba(40, 26, 12, 0.28) 5px,
+    rgba(40, 26, 12, 0.28) 10px
+  );
+}
+
 .cell.truce-border-top {
   border-top: 3px dashed rgba(217, 74, 48, 0.85);
 }
@@ -760,22 +790,95 @@ body {
   justify-content: center;
 }
 
-@media (max-width: 1080px) {
-  .match-grid {
-    grid-template-columns: 1fr;
-    justify-items: center;
-  }
-  .side-column {
-    width: 100%;
-    max-width: 560px;
-  }
-}
-
 .side-column {
   display: flex;
   flex-direction: column;
   gap: 14px;
   width: 270px;
+}
+
+@media (max-width: 1080px) {
+  .match-grid {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 12px;
+  }
+  .side-column {
+    display: contents;
+  }
+  #card-player-top {
+    order: 1;
+    width: 100%;
+    max-width: 560px;
+  }
+  .board-center-col {
+    order: 2;
+    width: 100%;
+  }
+  #card-player-bottom {
+    order: 3;
+    width: 100%;
+    max-width: 560px;
+  }
+  .history-card {
+    order: 4;
+    width: 100%;
+    max-width: 560px;
+  }
+  .rule-note-card {
+    order: 5;
+    width: 100%;
+    max-width: 560px;
+  }
+}
+
+@media (max-width: 560px) {
+  :root {
+    --cell-size: clamp(28px, calc((100vw - 60px) / 9), 44px);
+  }
+  .app-header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .brand {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .brand h1 {
+    font-size: 1.2rem;
+  }
+  .brand-sub {
+    font-size: 0.72rem;
+  }
+  .screen {
+    padding: 12px 8px 32px;
+  }
+  .title-card {
+    padding: 20px 16px;
+    margin: 12px auto;
+  }
+  .setup-header {
+    padding: 12px;
+  }
+  .match-status-bar {
+    padding: 10px 12px;
+  }
+  .turn-badge {
+    font-size: 0.95rem;
+    flex-wrap: wrap;
+  }
+  .board-frame {
+    padding: 8px 8px 10px 8px;
+  }
+  .board-top-coords {
+    margin-right: 18px;
+    font-size: 0.7rem;
+  }
+  .board-right-coords {
+    width: 16px;
+    margin-left: 2px;
+    font-size: 0.7rem;
+  }
 }
 
 .player-card {
@@ -967,6 +1070,12 @@ body {
   gap: 12px;
 }
 
+.promo-cancel-row {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+}
+
 .promo-btn {
   display: flex;
   flex-direction: column;
@@ -1033,7 +1142,7 @@ body {
   <header class="app-header">
     <div class="brand">
       <h1>駒山将棋</h1>
-      <span class="brand-sub">初期配置×デッキ構築 変則将棋プロトタイプ</span>
+      <span class="brand-sub">初期配置×デッキ構築 アレンジ将棋</span>
     </div>
     <div class="header-actions">
       <button id="btn-back-title" class="btn btn-sm hidden">タイトルへ戻る</button>
@@ -1053,7 +1162,7 @@ body {
         <ul>
           <li>通常の将棋の駒（王将＋19枚）と9×9盤面を使用します。</li>
           <li>対局開始前、王将以外の19枚から<strong>好きな5枚</strong>を選び、残り14枚を自分の<strong>「駒山」</strong>に入れます。</li>
-          <li>王将と選んだ5枚（計6枚）を、自陣（手前3段以内）の好きなマスに秘密裏に配置します。</li>
+          <li>王将と選んだ5枚（計6枚）を、自陣（手前3段以内）の好きなマスに秘密裏に配置します（初期配置でも二歩禁止）。</li>
           <li><strong>準備フェーズ（双方の指定手数まで）</strong>は、自陣3段以内での移動・駒打ちのみ可能です。</li>
           <li>自分の手番開始時に<strong>駒山からランダムに1枚</strong>が持ち駒に加わります（先手1手目はなし）。</li>
           <li>取った相手の駒は持ち駒にならず、成りを解除して<strong>自分の駒山</strong>に加わります。</li>
@@ -1103,7 +1212,7 @@ body {
       <div class="title-actions">
         <button id="btn-start-cpu" class="btn btn-primary">CPUと対戦する（自分で初期配置）</button>
         <div class="title-actions-secondary">
-          <button id="btn-quick-cpu" class="btn">CPUとすぐ試遊（ランダム配置）</button>
+          <button id="btn-quick-cpu" class="btn">CPUとすぐ試遊（おすすめ自動配置）</button>
           <button id="btn-start-setup" class="btn">2人で交互に対戦（オフライン）</button>
         </div>
       </div>
@@ -1169,8 +1278,8 @@ body {
             <div id="setup-right-coords" class="board-right-coords"></div>
           </div>
         </div>
-        <div style="font-size:0.82rem;color:var(--text-muted);text-align:center;">
-          ※ 明るい3段が自陣です。配置済みの駒をクリックすると手元に戻せます。
+        <div id="setup-board-hint" style="font-size:0.82rem;color:var(--text-muted);text-align:center;">
+          ※ 明るい3段が自陣です（同じ筋に歩は1枚まで）。配置済みの駒をクリックすると手元に戻せます。
         </div>
       </div>
     </div>
@@ -1240,7 +1349,7 @@ body {
           <div id="hand-bottom" class="hand-grid"></div>
         </div>
 
-        <div class="panel-card">
+        <div class="panel-card rule-note-card">
           <div class="panel-title"><span>現在のルールメモ</span></div>
           <div id="match-rule-note" style="font-size:0.82rem;color:var(--text-muted);display:grid;gap:6px;"></div>
         </div>
@@ -1262,6 +1371,9 @@ body {
           <div id="promo-preview-no" class="promo-piece-preview">飛</div>
           <strong>成らない</strong>
         </button>
+      </div>
+      <div class="promo-cancel-row">
+        <button id="btn-promo-cancel" class="btn btn-sm">キャンセル（指し直す）</button>
       </div>
     </div>
   </div>
@@ -1449,12 +1561,14 @@ body {
    * Validate a player's initial placement:
    * - Exactly 6 pieces: 1 OU + 5 non-OU pieces (valid subset of pool)
    * - All placed in unique squares within player's own 3-rank territory (自陣)
+   * - No Nifu (二歩): at most 1 unpromoted FU per file (column)
    */
   function validatePlacement(player, placements) {
     if (!Array.isArray(placements) || placements.length !== 6) {
       return { valid: false, reason: '王将1枚と選んだ5枚の計6枚を配置してください。' };
     }
     const seen = {};
+    const pawnCols = {};
     let kingCount = 0;
     const nonKings = [];
     for (let i = 0; i < placements.length; i++) {
@@ -1473,6 +1587,12 @@ body {
       if (p.type === 'OU') {
         kingCount += 1;
       } else {
+        if (p.type === 'FU') {
+          if (pawnCols[p.c]) {
+            return { valid: false, reason: '初期配置でも同じ筋に歩を2枚以上置けません（二歩禁止）。' };
+          }
+          pawnCols[p.c] = true;
+        }
         nonKings.push(p.type);
       }
     }
@@ -2088,6 +2208,7 @@ body {
 
   /**
    * Generate a random valid 5-piece selection & 6-piece placement in player's territory
+   * (respecting no-Nifu: at most 1 FU per column)
    */
   function generateRandomSetup(player, chosenFive, rng) {
     const randomFn = rng || Math.random;
@@ -2100,15 +2221,41 @@ body {
       five = shuffleArray(pool, randomFn).slice(0, 5);
     }
     const rows = player === SENTE ? [6, 7, 8] : [0, 1, 2];
-    const squares = [];
+    const used = {};
+    const pawnCols = {};
+    const placements = [];
+
+    // Place Pawns first so each gets a distinct file (column) without conflict
+    const pawns = five.filter(function (t) { return t === 'FU'; });
+    const others = ['OU'].concat(five.filter(function (t) { return t !== 'FU'; }));
+
+    const shuffledCols = shuffleArray([0, 1, 2, 3, 4, 5, 6, 7, 8], randomFn);
+    for (let i = 0; i < pawns.length; i++) {
+      const c = shuffledCols[i];
+      const r = rows[Math.floor(randomFn() * rows.length)];
+      used[r + ',' + c] = true;
+      pawnCols[c] = true;
+      placements.push({ type: 'FU', r: r, c: c });
+    }
+
+    const freeSquares = [];
     rows.forEach(function (r) {
-      for (let c = 0; c < 9; c++) squares.push({ r: r, c: c });
+      for (let c = 0; c < 9; c++) {
+        if (!used[r + ',' + c]) freeSquares.push({ r: r, c: c });
+      }
     });
-    const pickedSquares = shuffleArray(squares, randomFn).slice(0, 6);
-    const pieces = ['OU'].concat(five);
-    return pieces.map(function (t, idx) {
-      return { type: t, r: pickedSquares[idx].r, c: pickedSquares[idx].c };
+    const pickedOthers = shuffleArray(freeSquares, randomFn);
+    for (let i = 0; i < others.length; i++) {
+      placements.push({ type: others[i], r: pickedOthers[i].r, c: pickedOthers[i].c });
+    }
+
+    // Keep OU first for consistent UI tray ordering
+    placements.sort(function (a, b) {
+      if (a.type === 'OU') return -1;
+      if (b.type === 'OU') return 1;
+      return 0;
     });
+    return placements;
   }
 
   return {
@@ -2878,50 +3025,68 @@ body {
     const leftSide = randomFn() < 0.5;
 
     const used = {};
-    function mark(r, c) { used[r + ',' + c] = true; }
-    function free(r, c) { return r >= 0 && r <= 8 && c >= 0 && c <= 8 && !used[r + ',' + c]; }
-    function pick(cands) {
-      const valid = cands.filter(function (sq) { return free(sq.r, sq.c); });
+    const pawnCols = {};
+    function mark(r, c, isPawn) {
+      used[r + ',' + c] = true;
+      if (isPawn) pawnCols[c] = true;
+    }
+    function free(r, c, isPawn) {
+      if (r < 0 || r > 8 || c < 0 || c > 8) return false;
+      if (used[r + ',' + c]) return false;
+      if (isPawn && pawnCols[c]) return false;
+      return true;
+    }
+    function pick(cands, isPawn) {
+      const valid = cands.filter(function (sq) { return free(sq.r, sq.c, isPawn); });
       if (valid.length > 0) {
         const ch = valid[Math.floor(randomFn() * valid.length)];
-        mark(ch.r, ch.c);
+        mark(ch.r, ch.c, isPawn);
         return ch;
       }
       const all = [];
       [back, mid, front].forEach(function (r) {
-        for (let c = 0; c < 9; c++) if (free(r, c)) all.push({ r: r, c: c });
+        for (let c = 0; c < 9; c++) if (free(r, c, isPawn)) all.push({ r: r, c: c });
       });
       const ch = all[Math.floor(randomFn() * all.length)];
-      mark(ch.r, ch.c);
+      mark(ch.r, ch.c, isPawn);
       return ch;
     }
 
     let kingPos;
     if (formationKey === 'anaguma') {
       // Corner back-rank King (never mid-rank Mino!)
-      kingPos = pick([{ r: back, c: leftSide ? 0 : 8 }]);
+      kingPos = pick([{ r: back, c: leftSide ? 0 : 8 }], false);
     } else if (formationKey === 'frontWall') {
-      kingPos = pick([{ r: back, c: leftSide ? 1 : 7 }, { r: back, c: leftSide ? 2 : 6 }]);
+      kingPos = pick([{ r: back, c: leftSide ? 1 : 7 }, { r: back, c: leftSide ? 2 : 6 }], false);
     } else {
       // sameSide shelter: back-rank edge King
-      kingPos = pick([{ r: back, c: leftSide ? 0 : 8 }, { r: back, c: leftSide ? 1 : 7 }]);
+      kingPos = pick([{ r: back, c: leftSide ? 0 : 8 }, { r: back, c: leftSide ? 1 : 7 }], false);
     }
 
     const placements = [{ type: 'OU', r: kingPos.r, c: kingPos.c }];
 
     chosenFive.forEach(function (type) {
+      const isPawn = type === 'FU';
       let sq;
       if (formationKey === 'frontWall') {
-        const gCols = leftSide ? [0, 1, 2, 3] : [8, 7, 6, 5];
+        const gCols = leftSide ? [0, 1, 2, 3, 4] : [8, 7, 6, 5, 4];
         const farCols = leftSide ? [6, 7] : [2, 1];
         if (type === 'HI' || type === 'KA') {
-          sq = pick([{ r: front, c: farCols[0] }, { r: front, c: farCols[1] }, { r: mid, c: farCols[0] }]);
+          sq = pick([{ r: front, c: farCols[0] }, { r: front, c: farCols[1] }, { r: mid, c: farCols[0] }], false);
+        } else if (isPawn) {
+          // Spread pawns across distinct files to form a front wall without Nifu
+          sq = pick([
+            { r: front, c: gCols[0] }, { r: front, c: gCols[1] },
+            { r: front, c: gCols[2] }, { r: front, c: gCols[3] },
+            { r: front, c: gCols[4] }, { r: mid, c: gCols[0] },
+            { r: mid, c: gCols[1] }, { r: mid, c: gCols[2] },
+          ], true);
         } else {
           sq = pick([
             { r: mid, c: gCols[1] }, { r: mid, c: gCols[2] },
             { r: front, c: gCols[1] }, { r: front, c: gCols[2] },
             { r: back, c: gCols[2] }, { r: mid, c: gCols[0] },
-          ]);
+          ], false);
         }
       } else if (formationKey === 'sameSide') {
         const sameCols = leftSide ? [0, 1, 2, 3, 4] : [8, 7, 6, 5, 4];
@@ -2929,32 +3094,48 @@ body {
           sq = pick([
             { r: front, c: sameCols[2] }, { r: front, c: sameCols[3] },
             { r: mid, c: sameCols[3] }, { r: front, c: sameCols[4] },
-          ]);
+          ], false);
+        } else if (isPawn) {
+          // 5 distinct files on the King's wing: shelter King's head & flanks + control center without Nifu
+          sq = pick([
+            { r: mid, c: sameCols[0] }, { r: mid, c: sameCols[1] },
+            { r: mid, c: sameCols[2] }, { r: front, c: sameCols[3] },
+            { r: front, c: sameCols[4] }, { r: front, c: sameCols[0] },
+            { r: front, c: sameCols[1] }, { r: front, c: sameCols[2] },
+          ], true);
         } else {
           sq = pick([
             { r: mid, c: sameCols[0] }, { r: mid, c: sameCols[1] },
             { r: back, c: sameCols[1] }, { r: back, c: sameCols[2] },
             { r: mid, c: sameCols[2] }, { r: front, c: sameCols[0] },
             { r: front, c: sameCols[1] }, { r: front, c: sameCols[2] },
-          ]);
+          ], false);
         }
       } else {
         // anaguma (default optimal fortress!)
-        const nearCols = leftSide ? [0, 1, 2] : [8, 7, 6];
+        const nearCols = leftSide ? [0, 1, 2, 3, 4] : [8, 7, 6, 5, 4];
         const farCols = leftSide ? [5, 6, 7, 8] : [3, 2, 1, 0];
         if (type === 'HI' || type === 'KA') {
           const cands = [];
           [mid, front].forEach(function (r) {
             farCols.forEach(function (c) { cands.push({ r: r, c: c }); });
           });
-          sq = pick(cands);
+          sq = pick(cands, false);
+        } else if (isPawn) {
+          // Pawns shield the Anaguma corner & extend along distinct files without Nifu
+          sq = pick([
+            { r: front, c: nearCols[0] }, { r: front, c: nearCols[1] },
+            { r: front, c: nearCols[2] }, { r: mid, c: nearCols[0] },
+            { r: mid, c: nearCols[1] }, { r: front, c: nearCols[3] },
+            { r: front, c: nearCols[4] },
+          ], true);
         } else {
           sq = pick([
             { r: mid, c: nearCols[0] }, { r: mid, c: nearCols[1] },
             { r: back, c: nearCols[1] }, { r: back, c: nearCols[2] },
             { r: mid, c: nearCols[2] }, { r: front, c: nearCols[0] },
             { r: front, c: nearCols[1] },
-          ]);
+          ], false);
         }
       }
       placements.push({ type: type, r: sq.r, c: sq.c });
@@ -3085,6 +3266,7 @@ body {
   let selectedTrayId = null;
 
   // Match state
+  let currentScreen = 'title';
   let gameState = null;
   let undoStack = [];
   let flipped = false; // false: Sente bottom, true: Gote bottom
@@ -3156,6 +3338,7 @@ body {
   }
 
   function showScreen(name) {
+    currentScreen = name;
     if (name !== 'match') {
       cancelCpuTimer();
     }
@@ -3432,6 +3615,24 @@ body {
     const boardEl = document.getElementById('setup-board');
     boardEl.innerHTML = '';
 
+    const activeItemForHint = setupTrayItems.find(function (it) {
+      return it.id === selectedTrayId && !it.placed;
+    }) || setupTrayItems.find(function (it) { return !it.placed; });
+    const placingPawn = !!(activeItemForHint && activeItemForHint.type === 'FU');
+    const placedPawnCols = {};
+    setupTrayItems.forEach(function (it) {
+      if (it.type === 'FU' && it.placed) {
+        placedPawnCols[it.placed.c] = true;
+      }
+    });
+
+    const boardHintEl = document.getElementById('setup-board-hint');
+    if (boardHintEl) {
+      boardHintEl.textContent = placingPawn && Object.keys(placedPawnCols).length > 0
+        ? '※ 歩を配置中：斜線の筋にはすでに歩があるため置けません（二歩禁止）。配置済みの駒をクリックすると戻せます。'
+        : '※ 明るい3段が自陣です（同じ筋に歩は1枚まで）。配置済みの駒をクリックすると手元に戻せます。';
+    }
+
     for (let vr = 0; vr < 9; vr++) {
       for (let vc = 0; vc < 9; vc++) {
         const r = viewFlipped ? 8 - vr : vr;
@@ -3448,6 +3649,12 @@ body {
         const placedItem = setupTrayItems.find(function (it) {
           return it.placed && it.placed.r === r && it.placed.c === c;
         });
+
+        const isNifuBlocked = isOwn && !placedItem && placingPawn && !!placedPawnCols[c];
+        if (isNifuBlocked) {
+          cell.classList.add('nifu-blocked');
+          cell.title = '同じ筋に歩は2枚置けません（二歩禁止）';
+        }
 
         if (placedItem) {
           const pieceEl = document.createElement('div');
@@ -3473,6 +3680,9 @@ body {
           }
           const active = setupTrayItems.find(function (it) { return it.id === selectedTrayId; });
           if (active && !active.placed) {
+            if (active.type === 'FU' && placedPawnCols[c]) {
+              return;
+            }
             active.placed = { r: r, c: c };
             const nextUnplaced = setupTrayItems.find(function (it) { return !it.placed; });
             selectedTrayId = nextUnplaced ? nextUnplaced.id : null;
@@ -3910,6 +4120,11 @@ body {
 
   // --- Event Listeners ---
   btnBackTitle.addEventListener('click', function () {
+    if (currentScreen === 'match' && gameState && !gameState.winner) {
+      if (!confirm('現在の対局を終了してタイトル画面に戻りますか？')) return;
+    } else if (currentScreen === 'setup' || currentScreen === 'curtain') {
+      if (!confirm('初期配置を中断してタイトル画面に戻りますか？')) return;
+    }
     showScreen('title');
   });
 
@@ -3922,12 +4137,12 @@ body {
     beginSetupFor(humanPlayer);
   });
 
-  // Quick CPU mode (random setup for human, smart setup for CPU)
+  // Quick CPU mode (fair smart setup for both human and CPU)
   document.getElementById('btn-quick-cpu').addEventListener('click', function () {
     gameMode = 'cpu';
     readTitleSettings();
     const cpuPlayer = E.opponentOf(humanPlayer);
-    const humanSetup = E.generateRandomSetup(humanPlayer, ['HI', 'KA', 'KI', 'KI', 'GI']);
+    const humanSetup = AI.generateSmartSetup(humanPlayer, ['HI', 'KA', 'KI', 'KI', 'GI']);
     const cpuSetup = AI.chooseCpuSetup(cpuPlayer, cpuDeckStyle);
     if (humanPlayer === E.SENTE) {
       sentePlacements = humanSetup;
@@ -4043,6 +4258,16 @@ body {
     executeMove(move);
   });
 
+  document.getElementById('btn-promo-cancel').addEventListener('click', function () {
+    closePromotionModal();
+  });
+
+  document.getElementById('modal-promote').addEventListener('click', function (ev) {
+    if (ev.target === ev.currentTarget) {
+      closePromotionModal();
+    }
+  });
+
   document.getElementById('btn-deck-close').addEventListener('click', function () {
     document.getElementById('modal-deck').classList.add('hidden');
   });
@@ -4066,6 +4291,17 @@ body {
   document.getElementById('modal-deck').addEventListener('click', function (ev) {
     if (ev.target === ev.currentTarget) {
       ev.currentTarget.classList.add('hidden');
+    }
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape') return;
+    if (!document.getElementById('modal-promote').classList.contains('hidden')) {
+      closePromotionModal();
+    } else if (!document.getElementById('modal-deck').classList.contains('hidden')) {
+      document.getElementById('modal-deck').classList.add('hidden');
+    } else if (!document.getElementById('modal-gameover').classList.contains('hidden')) {
+      document.getElementById('modal-gameover').classList.add('hidden');
     }
   });
 })();
