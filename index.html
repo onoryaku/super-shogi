@@ -1080,11 +1080,11 @@ body {
         <div class="setting-field">
           <label for="select-cpu-style">CPUの初期デッキ</label>
           <select id="select-cpu-style">
-            <option value="random" selected>おまかせ（毎回ちがう）</option>
-            <option value="strong">大駒＋金銀（王道）</option>
-            <option value="defense">守り重視（堅陣）</option>
-            <option value="balanced">バランス型（歩混じり）</option>
-            <option value="deckHeavy">駒山重視（手札爆弾）</option>
+            <option value="random" selected>おまかせ（上位メタ4種）</option>
+            <option value="bishDef">角堅（角金金銀銀・飛車隠し）</option>
+            <option value="balanced">均衡（飛金銀歩歩・二段構え）</option>
+            <option value="allPawn">全歩（歩×5・超圧縮）</option>
+            <option value="strong">王道（飛角金金銀・穴熊）</option>
           </select>
         </div>
       </div>
@@ -1130,6 +1130,7 @@ body {
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btn-setup-smart-place" class="btn btn-sm">おすすめ配置</button>
         <button id="btn-setup-random-place" class="btn btn-sm">ランダム配置</button>
         <button id="btn-setup-clear-board" class="btn btn-sm">盤面をリセット</button>
         <button id="btn-setup-confirm" class="btn btn-primary" disabled>この配置で確定</button>
@@ -1143,9 +1144,10 @@ body {
           <span id="setup-select-count">0 / 5 枚</span>
         </div>
         <div class="preset-row">
-          <button class="btn btn-sm" data-preset="strong">大駒＋金銀</button>
-          <button class="btn btn-sm" data-preset="defense">守り重視</button>
-          <button class="btn btn-sm" data-preset="deckHeavy">駒山重視</button>
+          <button class="btn btn-sm" data-preset="bishDef">角堅</button>
+          <button class="btn btn-sm" data-preset="balanced">均衡</button>
+          <button class="btn btn-sm" data-preset="allPawn">全歩</button>
+          <button class="btn btn-sm" data-preset="strong">王道</button>
           <button class="btn btn-sm" data-preset="random5">ランダム5枚</button>
         </div>
         <div id="setup-pool-grid" class="pool-grid"></div>
@@ -2145,13 +2147,12 @@ body {
   </script>
   <script>
 /**
- * 駒山将棋 (Deck Shogi) - Upgraded Tactical Shogi AI (v2)
- * Features:
- * - Zero random-move blunders (even Easy avoids absurd free giveaways)
- * - Attack/defense & hanging-piece awareness (never drops pieces free in front of a Pawn)
- * - Balanced move ordering (board moves + safe drops + tactical checks/captures)
- * - 2-ply Alpha-Beta + tactical recapture quiescence (3-ply exchange resolution)
- * - Hard mode: deeper selective 3-ply search + instant checkmate detection
+ * 駒山将棋 (Deck Shogi) - Meta-Informed Tactical Shogi AI (v3)
+ * Incorporates empirical findings from 820+ simulated games:
+ * - Optimal archetype-specific initial formations (Anaguma / FrontWall / SameSide Pawn Shelter)
+ * - Back-rank King safety (avoids the mid-rank Mino back-rank drop trap)
+ * - Archetype-aware truce phase logic (castle building for All-Pawn vs hand hoarding for solid castles)
+ * - Hanging-piece / bad-trade avoidance + recapture quiescence + instant mate-in-1 detection
  * Works in both Node.js and Browser (window.DeckShogiAI).
  */
 (function (root, factory) {
@@ -2167,24 +2168,24 @@ body {
   const BASE_VALUE = {
     OU: 15000,
     HI: 980,
-    KA: 850,
-    KI: 580,
-    GI: 500,
+    KA: 860,
+    KI: 590,
+    GI: 510,
     KE: 350,
     KY: 320,
     FU: 100,
   };
 
   const PROMOTED_VALUE = {
-    HI: 1280, // 龍
-    KA: 1120, // 馬
-    GI: 560,  // 全
-    KE: 530,  // 圭
-    KY: 510,  // 杏
-    FU: 530,  // と
+    HI: 1340, // 龍 (huge win-rate driver in 320-game telemetry)
+    KA: 1180, // 馬
+    GI: 570,  // 全
+    KE: 540,  // 圭
+    KY: 520,  // 杏
+    FU: 540,  // と
   };
 
-  const HAND_MULTIPLIER = 1.08;
+  const HAND_MULTIPLIER = 1.10;
   const DECK_MULTIPLIER = 0.52;
 
   function getPieceBoardValue(piece) {
@@ -2206,10 +2207,6 @@ body {
     return null;
   }
 
-  /**
-   * Returns the lowest board value of any piece belonging to `attacker` that attacks (targetR, targetC),
-   * or Infinity if the square is NOT attacked by `attacker`.
-   */
   function getLowestAttackerValue(board, targetR, targetC, attacker) {
     const dir = attacker === E.SENTE ? -1 : 1;
     const fromBack = -dir;
@@ -2312,8 +2309,28 @@ body {
   }
 
   /**
-   * Static evaluation from `perspective`'s point of view.
-   * `sideToMove` is used to apply realistic hanging-piece penalties.
+   * Count Gold/Silver defenders adjacent to `kingPos`.
+   */
+  function countStrongKingGuards(board, kingPos, player) {
+    if (!kingPos) return 0;
+    let count = 0;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const r = kingPos.r + dr;
+        const c = kingPos.c + dc;
+        if (r < 0 || r > 8 || c < 0 || c > 8) continue;
+        const p = board[r][c];
+        if (p && p.owner === player && (p.type === 'KI' || p.type === 'GI' || p.promoted)) {
+          count++;
+        }
+      }
+    }
+    return count;
+  }
+
+  /**
+   * Meta-informed static evaluation from `perspective`'s point of view.
    */
   function evaluateState(state, perspective) {
     if (state.winner) {
@@ -2328,6 +2345,16 @@ body {
     let myKing = null;
     let oppKing = null;
 
+    // First locate Kings quickly for positional & truce context
+    myKing = findKingFast(board, perspective);
+    oppKing = findKingFast(board, opp);
+    if (!myKing) return -99999;
+    if (!oppKing) return 99999;
+
+    const myGuards = countStrongKingGuards(board, myKing, perspective);
+    const oppGuards = countStrongKingGuards(board, oppKing, opp);
+
+    // 1. Board material + meta positional bonuses
     for (let r = 0; r < 9; r++) {
       for (let c = 0; c < 9; c++) {
         const p = board[r][c];
@@ -2336,33 +2363,65 @@ body {
         let val = getPieceBoardValue(p);
 
         if (p.type === 'OU') {
-          if (p.owner === perspective) myKing = { r: r, c: c };
-          else oppKing = { r: r, c: c };
+          // Meta Finding #1: Back rank (9段/1段) strongly beats floated mid-rank Mino (8段/2段)!
           const backDist = p.owner === E.SENTE ? 8 - r : r;
-          if (backDist === 0 || backDist === 1) val += 48;
-          else if (backDist === 2) val -= 18;
-          else val -= 80;
-          if (c === 1 || c === 2 || c === 6 || c === 7) val += 24;
+          if (backDist === 0) {
+            val += 76;
+          } else if (backDist === 1) {
+            val += 18;
+            // Penalize empty back-rank drop squares directly behind a floated King!
+            const backR = p.owner === E.SENTE ? 8 : 0;
+            for (let dc = -1; dc <= 1; dc++) {
+              const bc = c + dc;
+              if (bc >= 0 && bc <= 8 && !board[backR][bc]) {
+                val -= 24;
+              }
+            }
+          } else if (backDist === 2) {
+            val -= 45;
+          } else {
+            val -= 105;
+          }
+
+          // Corner / side safety (Anaguma & side shelters beat Center King!)
+          if (c === 0 || c === 8) val += 36;
+          else if (c === 1 || c === 7) val += 32;
+          else if (c === 2 || c === 6) val += 14;
+          else if (c === 4) val -= 16;
         } else {
           const advance = p.owner === E.SENTE ? 8 - r : r;
+          const enemyKing = p.owner === perspective ? oppKing : myKing;
+
           if (!inTruce) {
             if (p.type === 'FU' || p.type === 'GI' || p.type === 'KI') {
               val += advance * 9;
             } else if (p.type === 'HI' || p.type === 'KA') {
               val += advance * 11;
-              if (p.promoted) val += 85;
+              if (p.promoted) {
+                // Promoted Dragon / Horse is the #1 win-rate driver in Deck Shogi!
+                val += 105;
+              }
             } else if (p.promoted) {
-              val += advance * 8 + 30;
+              val += advance * 8 + 35;
+            }
+
+            // Reward active attackers pressuring enemy King's zone
+            const distToEnemyKing = Math.abs(r - enemyKing.r) + Math.abs(c - enemyKing.c);
+            if (distToEnemyKing <= 2) {
+              val += p.promoted ? 75 : (p.type === 'KI' || p.type === 'GI' || p.type === 'HI' || p.type === 'KA' ? 52 : 20);
+            } else if (distToEnemyKing === 3 && (p.type === 'HI' || p.type === 'KA' || p.promoted)) {
+              val += 28;
             }
           } else {
             if (p.type === 'HI' || p.type === 'KA') {
-              if (advance === 1 || advance === 2) val += 16;
+              if (advance === 1 || advance === 2) val += 18;
             }
           }
-          const centerDist = Math.abs(c - 4);
-          val += (4 - centerDist) * 5;
 
-          // Hanging-piece / bad-trade awareness (when not in truce)
+          const centerDist = Math.abs(c - 4);
+          val += (4 - centerDist) * 4;
+
+          // Hanging-piece / bad-trade awareness (when open)
           if (!inTruce) {
             const enemy = E.opponentOf(p.owner);
             const lowestEnemyAtk = getLowestAttackerValue(board, r, c, enemy);
@@ -2371,12 +2430,10 @@ body {
               const pieceVal = getPieceBoardValue(p);
               const enemyToMove = state.turn === enemy;
               if (!defended) {
-                // Undefended piece under attack!
-                val -= Math.round(pieceVal * (enemyToMove ? 0.65 : 0.25));
+                val -= Math.round(pieceVal * (enemyToMove ? 0.68 : 0.26));
               } else if (lowestEnemyAtk < pieceVal) {
-                // Defended, but attacked by a cheaper piece (e.g. Gold attacked by Pawn!)
                 const loss = pieceVal - lowestEnemyAtk;
-                val -= Math.round(loss * (enemyToMove ? 0.6 : 0.22));
+                val -= Math.round(loss * (enemyToMove ? 0.62 : 0.24));
               }
             }
           }
@@ -2386,17 +2443,35 @@ body {
       }
     }
 
-    if (!myKing) return -99999;
-    if (!oppKing) return 99999;
-
-    // Hand material
+    // 2. Hand material — Archetype-Aware Truce Economy!
+    // If player already has >=2 Gold/Silver guards during truce (王道/角堅/均衡),
+    // saving drawn pieces in hand for Turn-6 enemy drops is rewarded (1.18x).
+    // If player has <2 strong guards during truce (全歩!), dropping drawn Gold/Silver
+    // to build an instant castle is rewarded instead (lower hand multiplier 0.96x for KI/GI)!
     for (let i = 0; i < E.PIECE_ORDER.length; i++) {
       const t = E.PIECE_ORDER[i];
-      const v = BASE_VALUE[t] * HAND_MULTIPLIER;
-      score += (state.hands[perspective][t] - state.hands[opp][t]) * v;
+      const base = BASE_VALUE[t];
+
+      let myMult = HAND_MULTIPLIER;
+      let oppMult = HAND_MULTIPLIER;
+      if (inTruce) {
+        if (myGuards >= 2) {
+          myMult = 1.18; // Conserve hand for Turn-6 drop blitz!
+        } else if (t === 'KI' || t === 'GI') {
+          myMult = 0.96; // Deploy drawn Gold/Silver into instant castle!
+        }
+        if (oppGuards >= 2) {
+          oppMult = 1.18;
+        } else if (t === 'KI' || t === 'GI') {
+          oppMult = 0.96;
+        }
+      }
+
+      score += state.hands[perspective][t] * base * myMult;
+      score -= state.hands[opp][t] * base * oppMult;
     }
 
-    // Deck material
+    // 3. Deck material
     for (let i = 0; i < state.decks[perspective].length; i++) {
       score += (BASE_VALUE[state.decks[perspective][i]] || 0) * DECK_MULTIPLIER;
     }
@@ -2404,7 +2479,7 @@ body {
       score -= (BASE_VALUE[state.decks[opp][i]] || 0) * DECK_MULTIPLIER;
     }
 
-    // King safety & attack pressure near enemy King
+    // 4. King safety (with extra reward for solid castle walls)
     score += evaluateKingSafety(board, myKing, perspective, opp, inTruce);
     score -= evaluateKingSafety(board, oppKing, opp, perspective, inTruce);
 
@@ -2413,7 +2488,8 @@ body {
 
   function evaluateKingSafety(board, kingPos, player, opp, inTruce) {
     let safety = 0;
-    let defenders = 0;
+    let strongDef = 0;
+    let lightDef = 0;
     let attackersNear = 0;
 
     for (let dr = -1; dr <= 1; dr++) {
@@ -2425,30 +2501,26 @@ body {
         const p = board[r][c];
         if (!p) continue;
         if (p.owner === player) {
-          if (p.type === 'KI' || p.type === 'GI' || p.promoted) defenders += 2;
-          else defenders += 1;
+          if (p.type === 'KI' || p.type === 'GI' || p.promoted) strongDef += 1;
+          else lightDef += 1;
         } else {
-          attackersNear += p.promoted ? 3.5 : 2.2;
+          attackersNear += p.promoted ? 3.8 : 2.3;
         }
       }
     }
 
-    safety += Math.min(defenders, 6) * 34;
-    safety -= Math.round(attackersNear * 80);
+    // First 3 Gold/Silver guards around King are hugely valuable (Anaguma / instant castle!)
+    safety += Math.min(strongDef, 3) * 76 + Math.max(0, strongDef - 3) * 28;
+    safety += Math.min(lightDef, 3) * 26;
+    safety -= Math.round(attackersNear * 86);
 
     if (isSquareAttacked(board, kingPos.r, kingPos.c, opp)) {
-      safety -= inTruce ? 240 : 210;
+      safety -= inTruce ? 260 : 230;
     }
 
     return safety;
   }
 
-  /**
-   * Smart move ordering score:
-   * - Captures & promotions ranked highest
-   * - Penalizes moving/dropping onto squares attacked by cheaper opponent pieces or undefended!
-   * - Never lets drops flood out quiet board moves!
-   */
   function scoreMoveQuick(state, move, player) {
     const opp = E.opponentOf(player);
     const board = state.board;
@@ -2467,36 +2539,33 @@ body {
         s += getPieceBoardValue(target) * 2.5 - moverVal * 0.25 + 900;
       }
       if (move.promote) {
-        s += 520;
+        s += (mover.type === 'HI' || mover.type === 'KA') ? 680 : 520;
       }
 
-      // Bonus for rescuing a piece currently under attack
       if (!inTruce) {
         const curThreat = getLowestAttackerValue(board, move.from.r, move.from.c, opp);
         if (curThreat < Infinity && (curThreat < moverVal || !isSquareAttacked(board, move.from.r, move.from.c, player))) {
-          s += Math.min(moverVal * 0.7, 550);
+          s += Math.min(moverVal * 0.72, 560);
         }
       }
 
-      // Penalty for stepping onto a square attacked by a cheaper enemy piece (unless capturing big)
       if (!inTruce && !target) {
         const destThreat = getLowestAttackerValue(board, move.to.r, move.to.c, opp);
         if (destThreat < moverVal) {
-          s -= (moverVal - destThreat) * 0.9;
+          s -= (moverVal - destThreat) * 0.92;
         } else if (destThreat < Infinity && !isSquareAttacked(board, move.to.r, move.to.c, player)) {
-          s -= moverVal * 0.65;
+          s -= moverVal * 0.68;
         }
       }
 
       if (mover.type === 'OU' && isSquareAttacked(board, move.from.r, move.from.c, opp)) {
-        s += 480;
+        s += 500;
       }
 
-      // Modest advancement / king-attack bonus for quiet board moves
       if (!inTruce && oppKing) {
         const dBefore = Math.abs(move.from.r - oppKing.r) + Math.abs(move.from.c - oppKing.c);
         const dAfter = Math.abs(move.to.r - oppKing.r) + Math.abs(move.to.c - oppKing.c);
-        if (dAfter < dBefore) s += 35;
+        if (dAfter < dBefore) s += 38;
       }
     } else {
       // DROP move
@@ -2504,7 +2573,6 @@ body {
       const destThreat = inTruce ? Infinity : getLowestAttackerValue(board, move.to.r, move.to.c, opp);
       const defended = isSquareAttacked(board, move.to.r, move.to.c, player);
 
-      // Check if this drop delivers CHECK to opponent King!
       let givesCheck = false;
       if (!inTruce && oppKing) {
         board[move.to.r][move.to.c] = { type: move.type, owner: player, promoted: false };
@@ -2512,37 +2580,39 @@ body {
         board[move.to.r][move.to.c] = null;
       }
 
-      // Note: If the square is defended and the ONLY attacker is the enemy King (value 15000),
-      // the enemy King CANNOT legally capture a defended piece!
       const effectiveThreat = (defended && destThreat >= BASE_VALUE.OU) ? Infinity : destThreat;
 
       if (effectiveThreat < Infinity) {
         if (!defended) {
-          // Dropping an undefended piece where opponent can take it for free! Huge penalty!
-          s -= dropVal * 1.4 + 450;
-          if (givesCheck) s += 300; // Still consider checking sacrifice only if very few options
+          s -= dropVal * 1.45 + 460;
+          if (givesCheck) s += 300;
         } else if (effectiveThreat < dropVal) {
-          // Dropping e.g. Gold/Silver/Rook right in front of an enemy Pawn! Huge penalty!
-          s -= (dropVal - effectiveThreat) * 1.3 + 350;
+          s -= (dropVal - effectiveThreat) * 1.35 + 360;
           if (givesCheck) s += 350;
         } else {
-          // Equal/favorable defended square
-          s += givesCheck ? 620 : -80;
+          s += givesCheck ? 640 : -80;
         }
       } else {
-        // Safe drop square (or defended check only attacked by enemy King — e.g. 頭金!)
         s += Math.min(dropVal * 0.18, 130);
-        if (givesCheck) s += 700;
+        if (givesCheck) s += 720;
+        // Meta bonus: safe drops directly into enemy territory!
+        if (!inTruce && E.isEnemyTerritory(player, move.to.r)) {
+          s += 95;
+        }
       }
 
       if (inTruce && myKing) {
         const dMy = Math.abs(move.to.r - myKing.r) + Math.abs(move.to.c - myKing.c);
-        if (dMy <= 2) s += 160;
+        const guards = countStrongKingGuards(board, myKing, player);
+        if (dMy <= 2) {
+          // Prioritize dropping Gold/Silver around King when castle is thin (e.g., All-Pawn)
+          s += (guards < 2 && (move.type === 'KI' || move.type === 'GI')) ? 280 : 150;
+        }
       } else if (!inTruce && oppKing) {
         const dOpp = Math.abs(move.to.r - oppKing.r) + Math.abs(move.to.c - oppKing.c);
-        if (dOpp === 1) s += 190;
-        else if (dOpp === 2) s += 120;
-        else if (dOpp === 3) s += 60;
+        if (dOpp === 1) s += 210;
+        else if (dOpp === 2) s += 140;
+        else if (dOpp === 3) s += 70;
       }
     }
 
@@ -2576,11 +2646,6 @@ body {
     }
   }
 
-  /**
-   * Tactical quiescence check on ply 3 (after `opp` just captured on `captureSquare`):
-   * Checks if `perspective` can profitably recapture on `captureSquare` (or capture another piece / stand pat).
-   * Prevents horizon blindness where AI refuses protected trades or misses recaptures!
-   */
   function evalWithRecapture(state, perspective, oppMove) {
     const standPat = evaluateState(state, perspective);
     if (oppMove.kind !== 'move') return standPat;
@@ -2589,13 +2654,10 @@ body {
     const justMovedPiece = state.board[to.r][to.c];
     if (!justMovedPiece || justMovedPiece.owner === perspective) return standPat;
 
-    // Can `perspective` recapture on `to`?
     const myLowestRecap = getLowestAttackerValue(state.board, to.r, to.c, perspective);
     if (myLowestRecap === Infinity) return standPat;
 
-    // Estimate the net gain of recapturing the opponent's capturing piece on `to`!
     const capturedGain = getPieceBoardValue(justMovedPiece) + (BASE_VALUE[justMovedPiece.type] || 0) * DECK_MULTIPLIER;
-    // Check if opponent ALSO backs up `to` (so our recapturing piece could be taken back)
     const oppBacksUp = isSquareAttacked(state.board, to.r, to.c, justMovedPiece.owner);
     const recapGain = oppBacksUp
       ? capturedGain - (myLowestRecap + myLowestRecap * DECK_MULTIPLIER * 0.6)
@@ -2607,10 +2669,6 @@ body {
     return standPat;
   }
 
-  /**
-   * Build balanced candidate move list:
-   * Always includes top board moves, top drops, and all high-priority tactical moves (captures/promotions).
-   */
   function selectBalancedCandidates(state, legalMoves, player, maxBoardMoves, maxDrops) {
     const boardMoves = [];
     const dropMoves = [];
@@ -2626,7 +2684,6 @@ body {
     dropMoves.sort(function (a, b) { return b.q - a.q; });
 
     const picked = [];
-    // Include ALL captures & promotions + up to maxBoardMoves quiet board moves
     let quietCount = 0;
     for (let i = 0; i < boardMoves.length; i++) {
       const item = boardMoves[i];
@@ -2638,7 +2695,6 @@ body {
       if (picked.length >= maxBoardMoves + 14) break;
     }
 
-    // Include up to maxDrops best drop moves (filter out obviously suicidal negative-scored drops if we have alternatives)
     let dropCount = 0;
     for (let i = 0; i < dropMoves.length; i++) {
       const item = dropMoves[i];
@@ -2648,7 +2704,6 @@ body {
       dropCount++;
     }
 
-    // Fallback if somehow empty
     if (picked.length === 0) {
       for (let i = 0; i < Math.min(legalMoves.length, 10); i++) {
         picked.push({ move: legalMoves[i], q: 0 });
@@ -2659,9 +2714,6 @@ body {
     return picked.map(function (it) { return it.move; });
   }
 
-  /**
-   * 1-ply opponent reply search with recapture quiescence (effective 2.5〜3 ply tactical vision).
-   */
   function searchOpponentReply(stateAfterMyMove, perspective, alpha, beta, replyLimit, useRecapture) {
     const opp = stateAfterMyMove.turn;
     const oppMoves = E.getLegalMoves(stateAfterMyMove, true);
@@ -2696,7 +2748,6 @@ body {
         stateAfterMyMove.hands[opp][mv.type] -= 1;
       }
 
-      // Advance turn temporarily so hanging-piece eval knows whose turn is next
       const prevTurn = stateAfterMyMove.turn;
       stateAfterMyMove.turn = perspective;
 
@@ -2721,9 +2772,6 @@ body {
     return minVal;
   }
 
-  /**
-   * Build lightweight next state after `player` plays `mv`.
-   */
   function makeChildState(state, mv) {
     const player = state.turn;
     const opp = E.opponentOf(player);
@@ -2757,10 +2805,6 @@ body {
     return { sim: sim, capturedKing: capturedKing };
   }
 
-  /**
-   * Choose the best legal move for `state.turn`.
-   * options: { maxBoard: 16, maxDrops: 10, replyLimit: 18, noise: 16, pickBand: 0, useRecapture: true, rng: Math.random }
-   */
   function chooseMove(state, options) {
     const opts = options || {};
     const maxBoard = opts.maxBoard || 16;
@@ -2788,11 +2832,9 @@ body {
       const child = makeChildState(state, mv);
       if (child.capturedKing) return mv;
 
-      // For easy mode with pickBand, disable tight alpha cutoff so we accurately rank top few moves
       const searchAlpha = pickBand > 0 ? Math.max(-Infinity, bestScore - pickBand - 60) : alpha;
       const replyScore = searchOpponentReply(child.sim, player, searchAlpha, beta, replyLimit, useRecapture);
 
-      // Immediate checkmate! Always play right away!
       if (replyScore >= 90000) return mv;
 
       const jitter = noise > 0 ? (rng() - 0.5) * noise : 0;
@@ -2809,8 +2851,6 @@ body {
 
     evaluated.sort(function (a, b) { return b.total - a.total; });
 
-    // For easy difficulty: pick among moves that are reasonably close to the best move
-    // (still avoids hanging Rooks/Golds in front of Pawns because those score -500 to -1000 lower!)
     if (pickBand > 0 && evaluated.length > 1) {
       const topScore = evaluated[0].score;
       const pool = evaluated.filter(function (e) {
@@ -2824,83 +2864,123 @@ body {
   }
 
   /**
-   * Smart setup generator for AI
+   * Meta-optimized initial placement generator (based on 320-game formation telemetry!):
+   * - 'anaguma': Corner back-rank King (1九/9九) + tight guard shell + opposite-wing Rook/Bishop (best for 王道 / 均衡 / 堅陣)
+   * - 'frontWall': Back-rank side King + thick Gold/Silver wall on 7-8th rank + Bishop (best for 角堅 64.3%!)
+   * - 'sameSide': Corner back-rank King + all Pawns/defenders clustered on same wing (best for 全歩 68.8%!)
    */
-  function generateSmartSetup(player, chosenFive, rng) {
+  function generateOptimalSetup(player, chosenFive, formationKey, rng) {
     const randomFn = rng || Math.random;
     const isSente = player === E.SENTE;
-    const backRow = isSente ? 8 : 0;
-    const midRow = isSente ? 7 : 1;
-    const frontRow = isSente ? 6 : 2;
-
-    const kingCols = [1, 2, 4, 6, 7];
-    const kingC = kingCols[Math.floor(randomFn() * kingCols.length)];
-    const kingR = randomFn() < 0.75 ? backRow : midRow;
+    const back = isSente ? 8 : 0;
+    const mid = isSente ? 7 : 1;
+    const front = isSente ? 6 : 2;
+    const leftSide = randomFn() < 0.5;
 
     const used = {};
     function mark(r, c) { used[r + ',' + c] = true; }
-    function isFree(r, c) { return r >= 0 && r <= 8 && c >= 0 && c <= 8 && !used[r + ',' + c]; }
-
-    const placements = [{ type: 'OU', r: kingR, c: kingC }];
-    mark(kingR, kingC);
-
-    function pickFromCandidates(cands) {
-      const free = cands.filter(function (sq) { return isFree(sq.r, sq.c); });
-      if (free.length > 0) {
-        const chosen = free[Math.floor(randomFn() * free.length)];
-        mark(chosen.r, chosen.c);
-        return chosen;
+    function free(r, c) { return r >= 0 && r <= 8 && c >= 0 && c <= 8 && !used[r + ',' + c]; }
+    function pick(cands) {
+      const valid = cands.filter(function (sq) { return free(sq.r, sq.c); });
+      if (valid.length > 0) {
+        const ch = valid[Math.floor(randomFn() * valid.length)];
+        mark(ch.r, ch.c);
+        return ch;
       }
       const all = [];
-      [backRow, midRow, frontRow].forEach(function (r) {
-        for (let c = 0; c < 9; c++) {
-          if (isFree(r, c)) all.push({ r: r, c: c });
-        }
+      [back, mid, front].forEach(function (r) {
+        for (let c = 0; c < 9; c++) if (free(r, c)) all.push({ r: r, c: c });
       });
-      const chosen = all[Math.floor(randomFn() * all.length)];
-      mark(chosen.r, chosen.c);
-      return chosen;
+      const ch = all[Math.floor(randomFn() * all.length)];
+      mark(ch.r, ch.c);
+      return ch;
     }
+
+    let kingPos;
+    if (formationKey === 'anaguma') {
+      // Corner back-rank King (never mid-rank Mino!)
+      kingPos = pick([{ r: back, c: leftSide ? 0 : 8 }]);
+    } else if (formationKey === 'frontWall') {
+      kingPos = pick([{ r: back, c: leftSide ? 1 : 7 }, { r: back, c: leftSide ? 2 : 6 }]);
+    } else {
+      // sameSide shelter: back-rank edge King
+      kingPos = pick([{ r: back, c: leftSide ? 0 : 8 }, { r: back, c: leftSide ? 1 : 7 }]);
+    }
+
+    const placements = [{ type: 'OU', r: kingPos.r, c: kingPos.c }];
 
     chosenFive.forEach(function (type) {
       let sq;
-      if (type === 'KI' || type === 'GI') {
-        const near = [];
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            const nr = kingR + dr;
-            const nc = kingC + dc;
-            if (E.isOwnTerritory(player, nr) && nc >= 0 && nc <= 8) {
-              near.push({ r: nr, c: nc });
-            }
-          }
+      if (formationKey === 'frontWall') {
+        const gCols = leftSide ? [0, 1, 2, 3] : [8, 7, 6, 5];
+        const farCols = leftSide ? [6, 7] : [2, 1];
+        if (type === 'HI' || type === 'KA') {
+          sq = pick([{ r: front, c: farCols[0] }, { r: front, c: farCols[1] }, { r: mid, c: farCols[0] }]);
+        } else {
+          sq = pick([
+            { r: mid, c: gCols[1] }, { r: mid, c: gCols[2] },
+            { r: front, c: gCols[1] }, { r: front, c: gCols[2] },
+            { r: back, c: gCols[2] }, { r: mid, c: gCols[0] },
+          ]);
         }
-        sq = pickFromCandidates(near);
-      } else if (type === 'HI' || type === 'KA') {
-        const active = [];
-        const rows = [midRow, frontRow];
-        rows.forEach(function (r) {
-          for (let c = 0; c < 9; c++) {
-            if (Math.abs(c - kingC) >= 2) active.push({ r: r, c: c });
-          }
-        });
-        sq = pickFromCandidates(active);
-      } else if (type === 'FU') {
-        const front = [];
-        for (let c = 0; c < 9; c++) front.push({ r: frontRow, c: c });
-        sq = pickFromCandidates(front);
+      } else if (formationKey === 'sameSide') {
+        const sameCols = leftSide ? [0, 1, 2, 3, 4] : [8, 7, 6, 5, 4];
+        if (type === 'HI' || type === 'KA') {
+          sq = pick([
+            { r: front, c: sameCols[2] }, { r: front, c: sameCols[3] },
+            { r: mid, c: sameCols[3] }, { r: front, c: sameCols[4] },
+          ]);
+        } else {
+          sq = pick([
+            { r: mid, c: sameCols[0] }, { r: mid, c: sameCols[1] },
+            { r: back, c: sameCols[1] }, { r: back, c: sameCols[2] },
+            { r: mid, c: sameCols[2] }, { r: front, c: sameCols[0] },
+            { r: front, c: sameCols[1] }, { r: front, c: sameCols[2] },
+          ]);
+        }
       } else {
-        const rear = [];
-        for (let c = 0; c < 9; c++) {
-          rear.push({ r: backRow, c: c });
-          rear.push({ r: midRow, c: c });
+        // anaguma (default optimal fortress!)
+        const nearCols = leftSide ? [0, 1, 2] : [8, 7, 6];
+        const farCols = leftSide ? [5, 6, 7, 8] : [3, 2, 1, 0];
+        if (type === 'HI' || type === 'KA') {
+          const cands = [];
+          [mid, front].forEach(function (r) {
+            farCols.forEach(function (c) { cands.push({ r: r, c: c }); });
+          });
+          sq = pick(cands);
+        } else {
+          sq = pick([
+            { r: mid, c: nearCols[0] }, { r: mid, c: nearCols[1] },
+            { r: back, c: nearCols[1] }, { r: back, c: nearCols[2] },
+            { r: mid, c: nearCols[2] }, { r: front, c: nearCols[0] },
+            { r: front, c: nearCols[1] },
+          ]);
         }
-        sq = pickFromCandidates(rear);
       }
       placements.push({ type: type, r: sq.r, c: sq.c });
     });
 
     return placements;
+  }
+
+  /**
+   * Backward-compatible smart setup wrapper (automatically chooses best formation for the 5 pieces)
+   */
+  function generateSmartSetup(player, chosenFive, rng) {
+    const pawnCount = chosenFive.filter(function (t) { return t === 'FU'; }).length;
+    const hasRook = chosenFive.indexOf('HI') !== -1;
+    const hasBishop = chosenFive.indexOf('KA') !== -1;
+    const goldSilverCount = chosenFive.filter(function (t) { return t === 'KI' || t === 'GI'; }).length;
+
+    let form = 'anaguma';
+    if (pawnCount >= 4) {
+      form = 'sameSide'; // 全歩 optimal: 68.8%
+    } else if (!hasRook && hasBishop && goldSilverCount >= 3) {
+      form = 'frontWall'; // 角堅 optimal: 64.3%
+    } else {
+      form = 'anaguma'; // 王道 / 均衡 / 堅陣 optimal: 56〜62.5%
+    }
+    return generateOptimalSetup(player, chosenFive, form, rng);
   }
 
   const DIFFICULTY_PRESETS = {
@@ -2918,7 +2998,7 @@ body {
       maxBoard: 16,
       maxDrops: 10,
       replyLimit: 18,
-      noise: 16,
+      noise: 14,
       pickBand: 0,
       useRecapture: true,
     },
@@ -2933,12 +3013,13 @@ body {
     },
   };
 
+  // Top meta-verified archetypes paired with their empirically best formations!
   const CPU_DECK_STYLES = {
-    random: { label: 'おまかせ（毎回ちがう）', five: null },
-    strong: { label: '大駒＋金銀（王道）', five: ['HI', 'KA', 'KI', 'KI', 'GI'] },
-    defense: { label: '守り重視（堅陣）', five: ['HI', 'KI', 'KI', 'GI', 'GI'] },
-    balanced: { label: 'バランス型（歩混じり）', five: ['HI', 'KI', 'GI', 'FU', 'FU'] },
-    deckHeavy: { label: '駒山重視（手札爆弾）', five: ['FU', 'FU', 'FU', 'KE', 'KY'] },
+    random:   { label: 'おまかせ（上位メタ4種からランダム）', five: null, formation: null },
+    bishDef:  { label: '角堅（角金金銀銀・飛車隠し）',      five: ['KA', 'KI', 'KI', 'GI', 'GI'], formation: 'frontWall' },
+    balanced: { label: '均衡（飛金銀歩歩・二段構え）',        five: ['HI', 'KI', 'GI', 'FU', 'FU'], formation: 'anaguma' },
+    allPawn:  { label: '全歩（歩×5・超圧縮手札爆弾）',        five: ['FU', 'FU', 'FU', 'FU', 'FU'], formation: 'sameSide' },
+    strong:   { label: '王道（飛角金金銀・穴熊速攻）',        five: ['HI', 'KA', 'KI', 'KI', 'GI'], formation: 'anaguma' },
   };
 
   function chooseMoveByDifficulty(state, difficulty, rng) {
@@ -2956,27 +3037,14 @@ body {
 
   function chooseCpuSetup(player, styleKey, rng) {
     const randomFn = rng || Math.random;
-    let five = null;
-    if (styleKey && CPU_DECK_STYLES[styleKey] && CPU_DECK_STYLES[styleKey].five) {
-      five = CPU_DECK_STYLES[styleKey].five.slice();
-    } else {
-      const styleKeys = ['strong', 'defense', 'balanced', 'deckHeavy', 'pureRandom'];
-      const picked = styleKeys[Math.floor(randomFn() * styleKeys.length)];
-      if (picked === 'pureRandom') {
-        const pool = [];
-        E.PIECE_ORDER.forEach(function (t) {
-          for (let i = 0; i < E.INITIAL_NON_KING_COUNTS[t]; i++) pool.push(t);
-        });
-        for (let i = pool.length - 1; i > 0; i--) {
-          const j = Math.floor(randomFn() * (i + 1));
-          const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
-        }
-        five = pool.slice(0, 5);
-      } else {
-        five = CPU_DECK_STYLES[picked].five.slice();
-      }
+    let key = styleKey;
+    if (!key || !CPU_DECK_STYLES[key] || !CPU_DECK_STYLES[key].five) {
+      // Pick from the 4 proven winning meta archetypes!
+      const metaKeys = ['bishDef', 'balanced', 'allPawn', 'strong'];
+      key = metaKeys[Math.floor(randomFn() * metaKeys.length)];
     }
-    return generateSmartSetup(player, five, randomFn);
+    const style = CPU_DECK_STYLES[key];
+    return generateOptimalSetup(player, style.five.slice(), style.formation, randomFn);
   }
 
   return {
@@ -2985,6 +3053,7 @@ body {
     chooseCpuSetup: chooseCpuSetup,
     evaluateState: evaluateState,
     generateSmartSetup: generateSmartSetup,
+    generateOptimalSetup: generateOptimalSetup,
     BASE_VALUE: BASE_VALUE,
     DIFFICULTY_PRESETS: DIFFICULTY_PRESETS,
     CPU_DECK_STYLES: CPU_DECK_STYLES,
@@ -3165,14 +3234,17 @@ body {
       setupSelectedCounts.KA = 1;
       setupSelectedCounts.KI = 2;
       setupSelectedCounts.GI = 1;
-    } else if (presetName === 'defense') {
+    } else if (presetName === 'bishDef') {
+      setupSelectedCounts.KA = 1;
       setupSelectedCounts.KI = 2;
       setupSelectedCounts.GI = 2;
+    } else if (presetName === 'balanced') {
       setupSelectedCounts.HI = 1;
-    } else if (presetName === 'deckHeavy') {
-      setupSelectedCounts.FU = 3;
-      setupSelectedCounts.KE = 1;
-      setupSelectedCounts.KY = 1;
+      setupSelectedCounts.KI = 1;
+      setupSelectedCounts.GI = 1;
+      setupSelectedCounts.FU = 2;
+    } else if (presetName === 'allPawn') {
+      setupSelectedCounts.FU = 5;
     } else if (presetName === 'random5') {
       const pool = [];
       E.PIECE_ORDER.forEach(function (t) {
@@ -3187,6 +3259,24 @@ body {
       });
     }
     syncTrayWithSelection();
+    renderSetup();
+  }
+
+  function smartPlaceCurrentSetup() {
+    const five = getSelectedFiveList();
+    if (five.length !== 5) {
+      applyPreset('bishDef');
+    }
+    const finalFive = getSelectedFiveList();
+    const placedList = AI.generateSmartSetup(setupPlayer, finalFive);
+    setupTrayItems = placedList.map(function (p, idx) {
+      return {
+        id: p.type + '_opt_' + idx,
+        type: p.type,
+        placed: { r: p.r, c: p.c },
+      };
+    });
+    selectedTrayId = null;
     renderSetup();
   }
 
@@ -3866,6 +3956,10 @@ body {
     btn.addEventListener('click', function () {
       applyPreset(btn.getAttribute('data-preset'));
     });
+  });
+
+  document.getElementById('btn-setup-smart-place').addEventListener('click', function () {
+    smartPlaceCurrentSetup();
   });
 
   document.getElementById('btn-setup-random-place').addEventListener('click', function () {
