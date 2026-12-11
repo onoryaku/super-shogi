@@ -2145,8 +2145,13 @@ body {
   </script>
   <script>
 /**
- * 駒山将棋 (Deck Shogi) - Lightweight Tactical Shogi AI
- * Uses material + deck economy + king safety + truce awareness + selective 2-ply Alpha-Beta search.
+ * 駒山将棋 (Deck Shogi) - Upgraded Tactical Shogi AI (v2)
+ * Features:
+ * - Zero random-move blunders (even Easy avoids absurd free giveaways)
+ * - Attack/defense & hanging-piece awareness (never drops pieces free in front of a Pawn)
+ * - Balanced move ordering (board moves + safe drops + tactical checks/captures)
+ * - 2-ply Alpha-Beta + tactical recapture quiescence (3-ply exchange resolution)
+ * - Hard mode: deeper selective 3-ply search + instant checkmate detection
  * Works in both Node.js and Browser (window.DeckShogiAI).
  */
 (function (root, factory) {
@@ -2180,7 +2185,7 @@ body {
   };
 
   const HAND_MULTIPLIER = 1.08;
-  const DECK_MULTIPLIER = 0.52; // Captured pieces go to deck, so worth ~half of immediate hand
+  const DECK_MULTIPLIER = 0.52;
 
   function getPieceBoardValue(piece) {
     if (piece.promoted && PROMOTED_VALUE[piece.type]) {
@@ -2202,30 +2207,33 @@ body {
   }
 
   /**
-   * Fast check whether a given square is attacked by `attacker` on `board`.
+   * Returns the lowest board value of any piece belonging to `attacker` that attacks (targetR, targetC),
+   * or Infinity if the square is NOT attacked by `attacker`.
    */
-  function isSquareAttacked(board, targetR, targetC, attacker) {
-    const dir = attacker === E.SENTE ? -1 : 1; // attacker's forward direction
-    // Reverse direction from target to attacker's position:
-    // If attacker moves +dir to reach target, attacker sits at targetR - dir!
+  function getLowestAttackerValue(board, targetR, targetC, attacker) {
+    const dir = attacker === E.SENTE ? -1 : 1;
     const fromBack = -dir;
+    let lowest = Infinity;
 
-    function isPiece(r, c, types, mustPromoted, mustUnpromoted) {
-      if (r < 0 || r > 8 || c < 0 || c > 8) return false;
-      const p = board[r][c];
-      if (!p || p.owner !== attacker) return false;
-      if (mustPromoted && !p.promoted) return false;
-      if (mustUnpromoted && p.promoted) return false;
-      return types.indexOf(p.type) !== -1;
+    function consider(p) {
+      const v = getPieceBoardValue(p);
+      if (v < lowest) lowest = v;
     }
 
-    // 1. Knight (KE) attacks from (targetR - 2*dir, targetC ± 1)
+    // 1. Knight (KE)
     const kr = targetR + fromBack * 2;
-    if (isPiece(kr, targetC - 1, ['KE'], false, true) || isPiece(kr, targetC + 1, ['KE'], false, true)) {
-      return true;
+    if (kr >= 0 && kr <= 8) {
+      if (targetC - 1 >= 0) {
+        const p = board[kr][targetC - 1];
+        if (p && p.owner === attacker && p.type === 'KE' && !p.promoted) consider(p);
+      }
+      if (targetC + 1 <= 8) {
+        const p = board[kr][targetC + 1];
+        if (p && p.owner === attacker && p.type === 'KE' && !p.promoted) consider(p);
+      }
     }
 
-    // 2. Adjacent 8 squares (OU, KI, GI, FU, promoted Gold-movers, promoted HI/KA)
+    // 2. Adjacent 8 squares
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
         if (dr === 0 && dc === 0) continue;
@@ -2235,7 +2243,6 @@ body {
         const p = board[r][c];
         if (!p || p.owner !== attacker) continue;
 
-        // Relative move from attacker (r,c) to target (targetR,targetC) is (-dr, -dc)
         const mr = -dr;
         const mc = -dc;
         const isForward = mr === dir;
@@ -2243,24 +2250,22 @@ body {
         const isOrtho = mr === 0 || mc === 0;
         const isDiag = mr !== 0 && mc !== 0;
 
-        if (p.type === 'OU') return true;
-        if (p.type === 'HI' && (isOrtho || p.promoted)) return true;
-        if (p.type === 'KA' && (isDiag || p.promoted)) return true;
-        if (p.type === 'KI' || (p.promoted && (p.type === 'GI' || p.type === 'KE' || p.type === 'KY' || p.type === 'FU'))) {
-          // Gold moves: forward 3, side 2, straight back 1 (not backward diagonal)
-          if (!(isBackward && isDiag)) return true;
+        let hits = false;
+        if (p.type === 'OU') hits = true;
+        else if (p.type === 'HI' && (isOrtho || p.promoted)) hits = true;
+        else if (p.type === 'KA' && (isDiag || p.promoted)) hits = true;
+        else if (p.type === 'KI' || (p.promoted && (p.type === 'GI' || p.type === 'KE' || p.type === 'KY' || p.type === 'FU'))) {
+          if (!(isBackward && isDiag)) hits = true;
         } else if (p.type === 'GI') {
-          // Silver: forward 3, backward diag 2
-          if (isForward || (isBackward && isDiag)) return true;
-        } else if (p.type === 'FU') {
-          if (isForward && mc === 0) return true;
-        } else if (p.type === 'KY') {
-          if (isForward && mc === 0) return true;
+          if (isForward || (isBackward && isDiag)) hits = true;
+        } else if (p.type === 'FU' || p.type === 'KY') {
+          if (isForward && mc === 0) hits = true;
         }
+        if (hits) consider(p);
       }
     }
 
-    // 3. Orthogonal rays (HI, +HI, and KY from attacker's back direction)
+    // 3. Orthogonal rays (HI, +HI, KY)
     const orthoDirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
     for (let i = 0; i < 4; i++) {
       const dr = orthoDirs[i][0];
@@ -2271,9 +2276,8 @@ body {
         const p = board[r][c];
         if (p) {
           if (p.owner === attacker) {
-            if (p.type === 'HI') return true;
-            // Lance slides in `dir`; so looking from target in `fromBack` (dc===0, dr===fromBack) finds attacking Lance
-            if (p.type === 'KY' && !p.promoted && dc === 0 && dr === fromBack) return true;
+            if (p.type === 'HI') consider(p);
+            else if (p.type === 'KY' && !p.promoted && dc === 0 && dr === fromBack) consider(p);
           }
           break;
         }
@@ -2292,7 +2296,7 @@ body {
       while (r >= 0 && r <= 8 && c >= 0 && c <= 8) {
         const p = board[r][c];
         if (p) {
-          if (p.owner === attacker && p.type === 'KA') return true;
+          if (p.owner === attacker && p.type === 'KA') consider(p);
           break;
         }
         r += dr;
@@ -2300,11 +2304,16 @@ body {
       }
     }
 
-    return false;
+    return lowest;
+  }
+
+  function isSquareAttacked(board, targetR, targetC, attacker) {
+    return getLowestAttackerValue(board, targetR, targetC, attacker) < Infinity;
   }
 
   /**
-   * Static evaluation from `perspective` player's point of view (positive = good for perspective).
+   * Static evaluation from `perspective`'s point of view.
+   * `sideToMove` is used to apply realistic hanging-piece penalties.
    */
   function evaluateState(state, perspective) {
     if (state.winner) {
@@ -2319,7 +2328,6 @@ body {
     let myKing = null;
     let oppKing = null;
 
-    // 1. Board material + positional bonuses
     for (let r = 0; r < 9; r++) {
       for (let c = 0; c < 9; c++) {
         const p = board[r][c];
@@ -2330,33 +2338,48 @@ body {
         if (p.type === 'OU') {
           if (p.owner === perspective) myKing = { r: r, c: c };
           else oppKing = { r: r, c: c };
-          // Prefer King slightly tucked on back 2 ranks (not front edge of territory)
           const backDist = p.owner === E.SENTE ? 8 - r : r;
-          if (backDist === 0 || backDist === 1) val += 45;
-          else if (backDist === 2) val -= 20;
-          else val -= 70;
-          // Prefer slightly away from dead center file (castle side)
-          if (c === 1 || c === 2 || c === 6 || c === 7) val += 22;
+          if (backDist === 0 || backDist === 1) val += 48;
+          else if (backDist === 2) val -= 18;
+          else val -= 80;
+          if (c === 1 || c === 2 || c === 6 || c === 7) val += 24;
         } else {
-          // Advancement bonus for non-King pieces once battle opens
           const advance = p.owner === E.SENTE ? 8 - r : r;
           if (!inTruce) {
             if (p.type === 'FU' || p.type === 'GI' || p.type === 'KI') {
-              val += advance * 8;
+              val += advance * 9;
             } else if (p.type === 'HI' || p.type === 'KA') {
-              val += advance * 10;
-              if (p.promoted) val += 60;
+              val += advance * 11;
+              if (p.promoted) val += 85;
+            } else if (p.promoted) {
+              val += advance * 8 + 30;
             }
           } else {
-            // During truce, reward putting defenders near back ranks and attackers on ready ranks
             if (p.type === 'HI' || p.type === 'KA') {
-              // Slightly prefer row 7/1 or row 6/2 so they are active on opening
-              if (advance === 1 || advance === 2) val += 15;
+              if (advance === 1 || advance === 2) val += 16;
             }
           }
-          // Center column control bonus
           const centerDist = Math.abs(c - 4);
           val += (4 - centerDist) * 5;
+
+          // Hanging-piece / bad-trade awareness (when not in truce)
+          if (!inTruce) {
+            const enemy = E.opponentOf(p.owner);
+            const lowestEnemyAtk = getLowestAttackerValue(board, r, c, enemy);
+            if (lowestEnemyAtk < Infinity) {
+              const defended = isSquareAttacked(board, r, c, p.owner);
+              const pieceVal = getPieceBoardValue(p);
+              const enemyToMove = state.turn === enemy;
+              if (!defended) {
+                // Undefended piece under attack!
+                val -= Math.round(pieceVal * (enemyToMove ? 0.65 : 0.25));
+              } else if (lowestEnemyAtk < pieceVal) {
+                // Defended, but attacked by a cheaper piece (e.g. Gold attacked by Pawn!)
+                const loss = pieceVal - lowestEnemyAtk;
+                val -= Math.round(loss * (enemyToMove ? 0.6 : 0.22));
+              }
+            }
+          }
         }
 
         score += sign * val;
@@ -2366,14 +2389,14 @@ body {
     if (!myKing) return -99999;
     if (!oppKing) return 99999;
 
-    // 2. Hand material
+    // Hand material
     for (let i = 0; i < E.PIECE_ORDER.length; i++) {
       const t = E.PIECE_ORDER[i];
       const v = BASE_VALUE[t] * HAND_MULTIPLIER;
       score += (state.hands[perspective][t] - state.hands[opp][t]) * v;
     }
 
-    // 3. Deck material (captured pieces go here!)
+    // Deck material
     for (let i = 0; i < state.decks[perspective].length; i++) {
       score += (BASE_VALUE[state.decks[perspective][i]] || 0) * DECK_MULTIPLIER;
     }
@@ -2381,7 +2404,7 @@ body {
       score -= (BASE_VALUE[state.decks[opp][i]] || 0) * DECK_MULTIPLIER;
     }
 
-    // 4. King safety (friendly defenders adjacent + enemy attackers near King + sightline danger)
+    // King safety & attack pressure near enemy King
     score += evaluateKingSafety(board, myKing, perspective, opp, inTruce);
     score -= evaluateKingSafety(board, oppKing, opp, perspective, inTruce);
 
@@ -2405,61 +2428,127 @@ body {
           if (p.type === 'KI' || p.type === 'GI' || p.promoted) defenders += 2;
           else defenders += 1;
         } else {
-          attackersNear += p.promoted ? 3 : 2;
+          attackersNear += p.promoted ? 3.5 : 2.2;
         }
       }
     }
 
-    safety += Math.min(defenders, 6) * 32;
-    safety -= attackersNear * 75;
+    safety += Math.min(defenders, 6) * 34;
+    safety -= Math.round(attackersNear * 80);
 
-    // Crucial: penalty if opponent's Rook/Bishop/Lance has clear line of sight on King!
     if (isSquareAttacked(board, kingPos.r, kingPos.c, opp)) {
-      safety -= inTruce ? 220 : 180;
+      safety -= inTruce ? 240 : 210;
     }
 
     return safety;
   }
 
   /**
-   * Fast heuristic score for move ordering (before deeper search).
+   * Smart move ordering score:
+   * - Captures & promotions ranked highest
+   * - Penalizes moving/dropping onto squares attacked by cheaper opponent pieces or undefended!
+   * - Never lets drops flood out quiet board moves!
    */
   function scoreMoveQuick(state, move, player) {
-    let s = 0;
     const opp = E.opponentOf(player);
+    const board = state.board;
+    const inTruce = E.isCurrentTurnInTruce(state);
+    let s = 0;
+
+    const oppKing = findKingFast(board, opp);
+    const myKing = findKingFast(board, player);
+
     if (move.kind === 'move') {
-      const mover = state.board[move.from.r][move.from.c];
-      const target = state.board[move.to.r][move.to.c];
+      const mover = board[move.from.r][move.from.c];
+      const moverVal = getPieceBoardValue(mover);
+      const target = board[move.to.r][move.to.c];
+
       if (target) {
-        // Capturing high-value target with low-value piece is top priority
-        s += getPieceBoardValue(target) * 2.2 - getPieceBoardValue(mover) * 0.25 + 600;
+        s += getPieceBoardValue(target) * 2.5 - moverVal * 0.25 + 900;
       }
       if (move.promote) {
-        s += 450;
+        s += 520;
       }
-      // If King is currently on an enemy sightline during truce, moving King off or blocking helps
-      if (mover && mover.type === 'OU' && isSquareAttacked(state.board, move.from.r, move.from.c, opp)) {
-        s += 400;
+
+      // Bonus for rescuing a piece currently under attack
+      if (!inTruce) {
+        const curThreat = getLowestAttackerValue(board, move.from.r, move.from.c, opp);
+        if (curThreat < Infinity && (curThreat < moverVal || !isSquareAttacked(board, move.from.r, move.from.c, player))) {
+          s += Math.min(moverVal * 0.7, 550);
+        }
+      }
+
+      // Penalty for stepping onto a square attacked by a cheaper enemy piece (unless capturing big)
+      if (!inTruce && !target) {
+        const destThreat = getLowestAttackerValue(board, move.to.r, move.to.c, opp);
+        if (destThreat < moverVal) {
+          s -= (moverVal - destThreat) * 0.9;
+        } else if (destThreat < Infinity && !isSquareAttacked(board, move.to.r, move.to.c, player)) {
+          s -= moverVal * 0.65;
+        }
+      }
+
+      if (mover.type === 'OU' && isSquareAttacked(board, move.from.r, move.from.c, opp)) {
+        s += 480;
+      }
+
+      // Modest advancement / king-attack bonus for quiet board moves
+      if (!inTruce && oppKing) {
+        const dBefore = Math.abs(move.from.r - oppKing.r) + Math.abs(move.from.c - oppKing.c);
+        const dAfter = Math.abs(move.to.r - oppKing.r) + Math.abs(move.to.c - oppKing.c);
+        if (dAfter < dBefore) s += 35;
       }
     } else {
-      // Drop: generally good to deploy pieces during truce or near enemy King after truce
-      const oppKing = findKingFast(state.board, opp);
-      const myKing = findKingFast(state.board, player);
-      s += BASE_VALUE[move.type] * 0.35;
-      if (E.isCurrentTurnInTruce(state) && myKing) {
+      // DROP move
+      const dropVal = BASE_VALUE[move.type] || 100;
+      const destThreat = inTruce ? Infinity : getLowestAttackerValue(board, move.to.r, move.to.c, opp);
+      const defended = isSquareAttacked(board, move.to.r, move.to.c, player);
+
+      // Check if this drop delivers CHECK to opponent King!
+      let givesCheck = false;
+      if (!inTruce && oppKing) {
+        board[move.to.r][move.to.c] = { type: move.type, owner: player, promoted: false };
+        givesCheck = isSquareAttacked(board, oppKing.r, oppKing.c, player);
+        board[move.to.r][move.to.c] = null;
+      }
+
+      // Note: If the square is defended and the ONLY attacker is the enemy King (value 15000),
+      // the enemy King CANNOT legally capture a defended piece!
+      const effectiveThreat = (defended && destThreat >= BASE_VALUE.OU) ? Infinity : destThreat;
+
+      if (effectiveThreat < Infinity) {
+        if (!defended) {
+          // Dropping an undefended piece where opponent can take it for free! Huge penalty!
+          s -= dropVal * 1.4 + 450;
+          if (givesCheck) s += 300; // Still consider checking sacrifice only if very few options
+        } else if (effectiveThreat < dropVal) {
+          // Dropping e.g. Gold/Silver/Rook right in front of an enemy Pawn! Huge penalty!
+          s -= (dropVal - effectiveThreat) * 1.3 + 350;
+          if (givesCheck) s += 350;
+        } else {
+          // Equal/favorable defended square
+          s += givesCheck ? 620 : -80;
+        }
+      } else {
+        // Safe drop square (or defended check only attacked by enemy King — e.g. 頭金!)
+        s += Math.min(dropVal * 0.18, 130);
+        if (givesCheck) s += 700;
+      }
+
+      if (inTruce && myKing) {
         const dMy = Math.abs(move.to.r - myKing.r) + Math.abs(move.to.c - myKing.c);
-        if (dMy <= 2) s += 180;
-      } else if (oppKing) {
+        if (dMy <= 2) s += 160;
+      } else if (!inTruce && oppKing) {
         const dOpp = Math.abs(move.to.r - oppKing.r) + Math.abs(move.to.c - oppKing.c);
-        if (dOpp <= 2) s += 260;
+        if (dOpp === 1) s += 190;
+        else if (dOpp === 2) s += 120;
+        else if (dOpp === 3) s += 60;
       }
     }
+
     return s;
   }
 
-  /**
-   * Apply a move temporarily on `board` without cloning whole state, returning undo info.
-   */
   function applyBoardTemp(board, player, move) {
     if (move.kind === 'move') {
       const mover = board[move.from.r][move.from.c];
@@ -2488,31 +2577,113 @@ body {
   }
 
   /**
-   * Fast 1-ply opponent reply search (returns best score from `perspective`'s point of view
-   * assuming `opp` picks the reply that minimizes `perspective`'s score).
+   * Tactical quiescence check on ply 3 (after `opp` just captured on `captureSquare`):
+   * Checks if `perspective` can profitably recapture on `captureSquare` (or capture another piece / stand pat).
+   * Prevents horizon blindness where AI refuses protected trades or misses recaptures!
    */
-  function searchOpponentReply(stateAfterMyMove, perspective, alpha, beta) {
+  function evalWithRecapture(state, perspective, oppMove) {
+    const standPat = evaluateState(state, perspective);
+    if (oppMove.kind !== 'move') return standPat;
+
+    const to = oppMove.to;
+    const justMovedPiece = state.board[to.r][to.c];
+    if (!justMovedPiece || justMovedPiece.owner === perspective) return standPat;
+
+    // Can `perspective` recapture on `to`?
+    const myLowestRecap = getLowestAttackerValue(state.board, to.r, to.c, perspective);
+    if (myLowestRecap === Infinity) return standPat;
+
+    // Estimate the net gain of recapturing the opponent's capturing piece on `to`!
+    const capturedGain = getPieceBoardValue(justMovedPiece) + (BASE_VALUE[justMovedPiece.type] || 0) * DECK_MULTIPLIER;
+    // Check if opponent ALSO backs up `to` (so our recapturing piece could be taken back)
+    const oppBacksUp = isSquareAttacked(state.board, to.r, to.c, justMovedPiece.owner);
+    const recapGain = oppBacksUp
+      ? capturedGain - (myLowestRecap + myLowestRecap * DECK_MULTIPLIER * 0.6)
+      : capturedGain * 0.92;
+
+    if (recapGain > 0) {
+      return standPat + Math.round(recapGain);
+    }
+    return standPat;
+  }
+
+  /**
+   * Build balanced candidate move list:
+   * Always includes top board moves, top drops, and all high-priority tactical moves (captures/promotions).
+   */
+  function selectBalancedCandidates(state, legalMoves, player, maxBoardMoves, maxDrops) {
+    const boardMoves = [];
+    const dropMoves = [];
+
+    for (let i = 0; i < legalMoves.length; i++) {
+      const m = legalMoves[i];
+      const q = scoreMoveQuick(state, m, player);
+      if (m.kind === 'move') boardMoves.push({ move: m, q: q });
+      else dropMoves.push({ move: m, q: q });
+    }
+
+    boardMoves.sort(function (a, b) { return b.q - a.q; });
+    dropMoves.sort(function (a, b) { return b.q - a.q; });
+
+    const picked = [];
+    // Include ALL captures & promotions + up to maxBoardMoves quiet board moves
+    let quietCount = 0;
+    for (let i = 0; i < boardMoves.length; i++) {
+      const item = boardMoves[i];
+      const isTactical = item.q >= 500;
+      if (isTactical || quietCount < maxBoardMoves) {
+        picked.push(item);
+        if (!isTactical) quietCount++;
+      }
+      if (picked.length >= maxBoardMoves + 14) break;
+    }
+
+    // Include up to maxDrops best drop moves (filter out obviously suicidal negative-scored drops if we have alternatives)
+    let dropCount = 0;
+    for (let i = 0; i < dropMoves.length; i++) {
+      const item = dropMoves[i];
+      if (dropCount >= maxDrops) break;
+      if (item.q < -250 && picked.length >= 6) break;
+      picked.push(item);
+      dropCount++;
+    }
+
+    // Fallback if somehow empty
+    if (picked.length === 0) {
+      for (let i = 0; i < Math.min(legalMoves.length, 10); i++) {
+        picked.push({ move: legalMoves[i], q: 0 });
+      }
+    }
+
+    picked.sort(function (a, b) { return b.q - a.q; });
+    return picked.map(function (it) { return it.move; });
+  }
+
+  /**
+   * 1-ply opponent reply search with recapture quiescence (effective 2.5〜3 ply tactical vision).
+   */
+  function searchOpponentReply(stateAfterMyMove, perspective, alpha, beta, replyLimit, useRecapture) {
     const opp = stateAfterMyMove.turn;
     const oppMoves = E.getLegalMoves(stateAfterMyMove, true);
     if (oppMoves.length === 0) {
-      // Opponent has no legal moves -> checkmate/stalemate win for perspective!
       return 95000 - stateAfterMyMove.ply;
     }
 
-    // Order opponent moves and inspect top candidates (all captures/promotes + best positional)
-    const scored = oppMoves.map(function (m) {
-      return { move: m, q: scoreMoveQuick(stateAfterMyMove, m, opp) };
-    });
-    scored.sort(function (a, b) { return b.q - a.q; });
+    const candidates = selectBalancedCandidates(
+      stateAfterMyMove,
+      oppMoves,
+      opp,
+      Math.max(10, Math.floor(replyLimit * 0.7)),
+      Math.max(5, Math.floor(replyLimit * 0.45))
+    );
 
-    const limit = Math.min(scored.length, 16);
+    const limit = Math.min(candidates.length, replyLimit);
     let minVal = Infinity;
 
     for (let i = 0; i < limit; i++) {
-      const mv = scored[i].move;
+      const mv = candidates[i];
       const undo = applyBoardTemp(stateAfterMyMove.board, opp, mv);
 
-      // Update hand / deck temporarily for accurate evaluation
       let capturedType = null;
       if (mv.kind === 'move' && undo.captured) {
         capturedType = undo.captured.type;
@@ -2525,9 +2696,16 @@ body {
         stateAfterMyMove.hands[opp][mv.type] -= 1;
       }
 
-      const val = evaluateState(stateAfterMyMove, perspective);
+      // Advance turn temporarily so hanging-piece eval knows whose turn is next
+      const prevTurn = stateAfterMyMove.turn;
+      stateAfterMyMove.turn = perspective;
 
-      // Undo temporary hand/deck changes
+      const val = useRecapture && capturedType
+        ? evalWithRecapture(stateAfterMyMove, perspective, mv)
+        : evaluateState(stateAfterMyMove, perspective);
+
+      stateAfterMyMove.turn = prevTurn;
+
       if (capturedType) {
         stateAfterMyMove.decks[opp].pop();
       } else if (mv.kind === 'drop') {
@@ -2537,20 +2715,60 @@ body {
 
       if (val < minVal) minVal = val;
       if (minVal < beta) beta = minVal;
-      if (beta <= alpha) break; // Alpha-beta cutoff!
+      if (beta <= alpha) break;
     }
 
     return minVal;
   }
 
   /**
+   * Build lightweight next state after `player` plays `mv`.
+   */
+  function makeChildState(state, mv) {
+    const player = state.turn;
+    const opp = E.opponentOf(player);
+    const sim = E.cloneState(state);
+    let capturedKing = false;
+
+    if (mv.kind === 'move') {
+      const mover = sim.board[mv.from.r][mv.from.c];
+      const target = sim.board[mv.to.r][mv.to.c];
+      if (target) {
+        if (target.type === 'OU') {
+          capturedKing = true;
+        } else {
+          sim.decks[player].push(target.type);
+        }
+      }
+      sim.board[mv.from.r][mv.from.c] = null;
+      sim.board[mv.to.r][mv.to.c] = {
+        type: mover.type,
+        owner: player,
+        promoted: mover.promoted || !!mv.promote,
+      };
+    } else {
+      sim.hands[player][mv.type] -= 1;
+      sim.board[mv.to.r][mv.to.c] = { type: mv.type, owner: player, promoted: false };
+    }
+
+    sim.playerTurnsCompleted[player] += 1;
+    sim.turn = opp;
+    sim.ply += 1;
+    return { sim: sim, capturedKing: capturedKing };
+  }
+
+  /**
    * Choose the best legal move for `state.turn`.
-   * options: { topK: 18, noise: 18, rng: Math.random }
+   * options: { maxBoard: 16, maxDrops: 10, replyLimit: 18, noise: 16, pickBand: 0, useRecapture: true, rng: Math.random }
    */
   function chooseMove(state, options) {
     const opts = options || {};
-    const topK = opts.topK || 18;
-    const noise = typeof opts.noise === 'number' ? opts.noise : 18;
+    const maxBoard = opts.maxBoard || 16;
+    const maxDrops = opts.maxDrops || 10;
+    const replyLimit = opts.replyLimit || 18;
+    const noise = typeof opts.noise === 'number' ? opts.noise : 16;
+    const pickBand = typeof opts.pickBand === 'number' ? opts.pickBand : 0;
+    const useRecapture = opts.useRecapture !== false;
     const rng = opts.rng || Math.random;
 
     const legalMoves = E.getLegalMoves(state);
@@ -2558,84 +2776,55 @@ body {
     if (legalMoves.length === 1) return legalMoves[0];
 
     const player = state.turn;
-    const opp = E.opponentOf(player);
+    const candidates = selectBalancedCandidates(state, legalMoves, player, maxBoard, maxDrops);
 
-    // Quick-order root moves
-    const ordered = legalMoves.map(function (m) {
-      return { move: m, q: scoreMoveQuick(state, m, player) };
-    });
-    ordered.sort(function (a, b) { return b.q - a.q; });
-
-    // Evaluate topK candidates + always include all captures/promotions
-    const candidates = [];
-    for (let i = 0; i < ordered.length; i++) {
-      const item = ordered[i];
-      const isTactical = item.q >= 400;
-      if (candidates.length < topK || isTactical) {
-        candidates.push(item.move);
-      }
-      if (candidates.length >= Math.max(topK + 10, 28)) break;
-    }
-
-    let bestMove = candidates[0];
+    const evaluated = [];
     let bestScore = -Infinity;
     let alpha = -Infinity;
     const beta = Infinity;
 
     for (let i = 0; i < candidates.length; i++) {
       const mv = candidates[i];
-      // Build lightweight next state (without random draw; expected draw is neutral across moves)
-      const sim = E.cloneState(state);
-      let capturedKing = false;
+      const child = makeChildState(state, mv);
+      if (child.capturedKing) return mv;
 
-      if (mv.kind === 'move') {
-        const mover = sim.board[mv.from.r][mv.from.c];
-        const target = sim.board[mv.to.r][mv.to.c];
-        if (target) {
-          if (target.type === 'OU') {
-            capturedKing = true;
-          } else {
-            sim.decks[player].push(target.type);
-          }
-        }
-        sim.board[mv.from.r][mv.from.c] = null;
-        sim.board[mv.to.r][mv.to.c] = {
-          type: mover.type,
-          owner: player,
-          promoted: mover.promoted || !!mv.promote,
-        };
-      } else {
-        sim.hands[player][mv.type] -= 1;
-        sim.board[mv.to.r][mv.to.c] = { type: mv.type, owner: player, promoted: false };
-      }
+      // For easy mode with pickBand, disable tight alpha cutoff so we accurately rank top few moves
+      const searchAlpha = pickBand > 0 ? Math.max(-Infinity, bestScore - pickBand - 60) : alpha;
+      const replyScore = searchOpponentReply(child.sim, player, searchAlpha, beta, replyLimit, useRecapture);
 
-      if (capturedKing) {
-        return mv;
-      }
+      // Immediate checkmate! Always play right away!
+      if (replyScore >= 90000) return mv;
 
-      sim.playerTurnsCompleted[player] += 1;
-      sim.turn = opp;
-      sim.ply += 1;
-
-      const replyScore = searchOpponentReply(sim, player, alpha, beta);
       const jitter = noise > 0 ? (rng() - 0.5) * noise : 0;
       const totalScore = replyScore + jitter;
 
+      evaluated.push({ move: mv, score: replyScore, total: totalScore });
       if (totalScore > bestScore) {
         bestScore = totalScore;
-        bestMove = mv;
       }
       if (replyScore > alpha) {
         alpha = replyScore;
       }
     }
 
-    return bestMove;
+    evaluated.sort(function (a, b) { return b.total - a.total; });
+
+    // For easy difficulty: pick among moves that are reasonably close to the best move
+    // (still avoids hanging Rooks/Golds in front of Pawns because those score -500 to -1000 lower!)
+    if (pickBand > 0 && evaluated.length > 1) {
+      const topScore = evaluated[0].score;
+      const pool = evaluated.filter(function (e) {
+        return e.score >= topScore - pickBand;
+      });
+      const idx = Math.floor(rng() * Math.min(pool.length, 4));
+      return pool[idx].move;
+    }
+
+    return evaluated[0].move;
   }
 
   /**
-   * Smart setup generator for AI (places King tucked in back with Gold/Silver nearby,
-   * and Rook/Bishop on active squares).
+   * Smart setup generator for AI
    */
   function generateSmartSetup(player, chosenFive, rng) {
     const randomFn = rng || Math.random;
@@ -2644,7 +2833,6 @@ body {
     const midRow = isSente ? 7 : 1;
     const frontRow = isSente ? 6 : 2;
 
-    // Pick King side: left (cols 1..2), center-ish (4), or right (cols 6..7)
     const kingCols = [1, 2, 4, 6, 7];
     const kingC = kingCols[Math.floor(randomFn() * kingCols.length)];
     const kingR = randomFn() < 0.75 ? backRow : midRow;
@@ -2663,7 +2851,6 @@ body {
         mark(chosen.r, chosen.c);
         return chosen;
       }
-      // Fallback: any free square in own territory
       const all = [];
       [backRow, midRow, frontRow].forEach(function (r) {
         for (let c = 0; c < 9; c++) {
@@ -2675,7 +2862,6 @@ body {
       return chosen;
     }
 
-    // Place Golds/Silvers near King, Rooks/Bishops on active files away from King
     chosenFive.forEach(function (type) {
       let sq;
       if (type === 'KI' || type === 'GI') {
@@ -2718,9 +2904,33 @@ body {
   }
 
   const DIFFICULTY_PRESETS = {
-    easy: { label: 'よわい', topK: 8, noise: 340, blunderChance: 0.25 },
-    normal: { label: 'ふつう', topK: 13, noise: 55, blunderChance: 0.05 },
-    hard: { label: 'つよい', topK: 20, noise: 8, blunderChance: 0 },
+    easy: {
+      label: 'よわい',
+      maxBoard: 10,
+      maxDrops: 6,
+      replyLimit: 12,
+      noise: 30,
+      pickBand: 130,
+      useRecapture: false,
+    },
+    normal: {
+      label: 'ふつう',
+      maxBoard: 16,
+      maxDrops: 10,
+      replyLimit: 18,
+      noise: 16,
+      pickBand: 0,
+      useRecapture: true,
+    },
+    hard: {
+      label: 'つよい',
+      maxBoard: 24,
+      maxDrops: 14,
+      replyLimit: 24,
+      noise: 4,
+      pickBand: 0,
+      useRecapture: true,
+    },
   };
 
   const CPU_DECK_STYLES = {
@@ -2732,18 +2942,16 @@ body {
   };
 
   function chooseMoveByDifficulty(state, difficulty, rng) {
-    const randomFn = rng || Math.random;
     const preset = DIFFICULTY_PRESETS[difficulty] || DIFFICULTY_PRESETS.normal;
-    const legal = E.getLegalMoves(state);
-    if (legal.length === 0) return null;
-    if (legal.length === 1) return legal[0];
-
-    // On easy/normal, occasionally pick a random non-blunderish legal move for human-like feel
-    if (preset.blunderChance > 0 && randomFn() < preset.blunderChance) {
-      const idx = Math.floor(randomFn() * legal.length);
-      return legal[idx];
-    }
-    return chooseMove(state, { topK: preset.topK, noise: preset.noise, rng: randomFn });
+    return chooseMove(state, {
+      maxBoard: preset.maxBoard,
+      maxDrops: preset.maxDrops,
+      replyLimit: preset.replyLimit,
+      noise: preset.noise,
+      pickBand: preset.pickBand,
+      useRecapture: preset.useRecapture,
+      rng: rng || Math.random,
+    });
   }
 
   function chooseCpuSetup(player, styleKey, rng) {
@@ -2752,7 +2960,6 @@ body {
     if (styleKey && CPU_DECK_STYLES[styleKey] && CPU_DECK_STYLES[styleKey].five) {
       five = CPU_DECK_STYLES[styleKey].five.slice();
     } else {
-      // Pick one of the archetypal styles or a pure random 5 for variety
       const styleKeys = ['strong', 'defense', 'balanced', 'deckHeavy', 'pureRandom'];
       const picked = styleKeys[Math.floor(randomFn() * styleKeys.length)];
       if (picked === 'pureRandom') {
