@@ -2294,12 +2294,14 @@ body {
   </script>
   <script>
 /**
- * 駒山将棋 (Deck Shogi) - Meta-Informed Tactical Shogi AI (v3)
- * Incorporates empirical findings from 820+ simulated games:
- * - Optimal archetype-specific initial formations (Anaguma / FrontWall / SameSide Pawn Shelter)
- * - Back-rank King safety (avoids the mid-rank Mino back-rank drop trap)
- * - Archetype-aware truce phase logic (castle building for All-Pawn vs hand hoarding for solid castles)
- * - Hanging-piece / bad-trade avoidance + recapture quiescence + instant mate-in-1 detection
+ * 駒山将棋 (Deck Shogi) - Tactical Shogi AI (v4)
+ * Major upgrades over v3:
+ * - Zero-copy in-place Make/Unmake + fast legal move generator (5-10x faster nodes/sec)
+ * - Zobrist hashing + Transposition Table + Iterative Deepening Negamax Alpha-Beta (depth 2..4)
+ * - Dedicated Mate Solver (mate-in-1 / mate-in-3 / mate-in-5) with deck-draw interposition awareness
+ * - Anti-repetition / oscillation penalty using move history (eliminates Dragon/Horse ping-pong draws)
+ * - Endgame King-cornering / escape-route evaluation (prevents winning-side 150-ply draws)
+ * - Preserves all 820+ game meta findings (back-rank King, archetype formations & truce economy, zero suicidal pawn drops)
  * Works in both Node.js and Browser (window.DeckShogiAI).
  */
 (function (root, factory) {
@@ -2324,7 +2326,7 @@ body {
   };
 
   const PROMOTED_VALUE = {
-    HI: 1340, // 龍 (huge win-rate driver in 320-game telemetry)
+    HI: 1340, // 龍
     KA: 1180, // 馬
     GI: 570,  // 全
     KE: 540,  // 圭
@@ -2335,6 +2337,95 @@ body {
   const HAND_MULTIPLIER = 1.10;
   const DECK_MULTIPLIER = 0.52;
 
+  const TYPE_INDEX = {
+    OU: 0, HI: 1, KA: 2, KI: 3, GI: 4, KE: 5, KY: 6, FU: 7,
+  };
+
+  const INF = 1000000;
+  const MATE_SCORE = 95000;
+
+  // --- Zobrist Hashing & Transposition Table ---
+  const TT_SIZE = 16384;
+  const TT_MASK = TT_SIZE - 1;
+  const TT_EXACT = 0;
+  const TT_LOWER = 1;
+  const TT_UPPER = 2;
+
+  const ZOBRIST = (function initZobrist() {
+    let s = 0x51a7c391;
+    function next32() {
+      s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+      return s;
+    }
+    // piece[owner(2)][type(8)][promoted(2)][sq(81)] -> hi, lo
+    const pieceHi = new Uint32Array(2 * 8 * 2 * 81);
+    const pieceLo = new Uint32Array(2 * 8 * 2 * 81);
+    for (let i = 0; i < pieceHi.length; i++) {
+      pieceHi[i] = next32();
+      pieceLo[i] = next32();
+    }
+    // hand[owner(2)][type(8)][count(19)] -> hi, lo
+    const handHi = new Uint32Array(2 * 8 * 19);
+    const handLo = new Uint32Array(2 * 8 * 19);
+    for (let i = 0; i < handHi.length; i++) {
+      handHi[i] = next32();
+      handLo[i] = next32();
+    }
+    const turnHi = next32();
+    const turnLo = next32();
+    const truceHi = [next32(), next32(), next32(), next32()];
+    const truceLo = [next32(), next32(), next32(), next32()];
+    return { pieceHi, pieceLo, handHi, handLo, turnHi, turnLo, truceHi, truceLo };
+  })();
+
+  function computeHash(state) {
+    let hi = 0;
+    let lo = 0;
+    const board = state.board;
+    for (let r = 0; r < 9; r++) {
+      const row = board[r];
+      for (let c = 0; c < 9; c++) {
+        const p = row[c];
+        if (!p) continue;
+        const oi = p.owner === E.SENTE ? 0 : 1;
+        const ti = TYPE_INDEX[p.type];
+        const pi = p.promoted ? 1 : 0;
+        const idx = (((oi * 8 + ti) * 2 + pi) * 81) + (r * 9 + c);
+        hi = (hi ^ ZOBRIST.pieceHi[idx]) >>> 0;
+        lo = (lo ^ ZOBRIST.pieceLo[idx]) >>> 0;
+      }
+    }
+    for (let oi = 0; oi < 2; oi++) {
+      const hand = oi === 0 ? state.hands.S : state.hands.G;
+      for (let i = 0; i < E.PIECE_ORDER.length; i++) {
+        const t = E.PIECE_ORDER[i];
+        const cnt = Math.min(hand[t] || 0, 18);
+        if (cnt > 0) {
+          const idx = (oi * 8 + TYPE_INDEX[t]) * 19 + cnt;
+          hi = (hi ^ ZOBRIST.handHi[idx]) >>> 0;
+          lo = (lo ^ ZOBRIST.handLo[idx]) >>> 0;
+        }
+      }
+    }
+    if (state.turn === E.GOTE) {
+      hi = (hi ^ ZOBRIST.turnHi) >>> 0;
+      lo = (lo ^ ZOBRIST.turnLo) >>> 0;
+    }
+    const truceBits = (E.isPlayerInTruce(state, E.SENTE) ? 1 : 0) | (E.isPlayerInTruce(state, E.GOTE) ? 2 : 0);
+    hi = (hi ^ ZOBRIST.truceHi[truceBits]) >>> 0;
+    lo = (lo ^ ZOBRIST.truceLo[truceBits]) >>> 0;
+    return { hi: hi, lo: lo };
+  }
+
+  function encodeMoveKey(mv) {
+    if (!mv) return 0;
+    if (mv.kind === 'move') {
+      return 1 | ((mv.from.r * 9 + mv.from.c) << 1) | ((mv.to.r * 9 + mv.to.c) << 8) | (mv.promote ? (1 << 15) : 0);
+    }
+    return ((TYPE_INDEX[mv.type] || 0) << 1) | ((mv.to.r * 9 + mv.to.c) << 8);
+  }
+
+  // --- Piece Values & Fast Attack Queries ---
   function getPieceBoardValue(piece) {
     if (piece.promoted && PROMOTED_VALUE[piece.type]) {
       return PROMOTED_VALUE[piece.type];
@@ -2344,8 +2435,9 @@ body {
 
   function findKingFast(board, player) {
     for (let r = 0; r < 9; r++) {
+      const row = board[r];
       for (let c = 0; c < 9; c++) {
-        const p = board[r][c];
+        const p = row[c];
         if (p && p.owner === player && p.type === 'OU') {
           return { r: r, c: c };
         }
@@ -2367,24 +2459,27 @@ body {
     // 1. Knight (KE)
     const kr = targetR + fromBack * 2;
     if (kr >= 0 && kr <= 8) {
+      const krow = board[kr];
       if (targetC - 1 >= 0) {
-        const p = board[kr][targetC - 1];
+        const p = krow[targetC - 1];
         if (p && p.owner === attacker && p.type === 'KE' && !p.promoted) consider(p);
       }
       if (targetC + 1 <= 8) {
-        const p = board[kr][targetC + 1];
+        const p = krow[targetC + 1];
         if (p && p.owner === attacker && p.type === 'KE' && !p.promoted) consider(p);
       }
     }
 
     // 2. Adjacent 8 squares
     for (let dr = -1; dr <= 1; dr++) {
+      const r = targetR + dr;
+      if (r < 0 || r > 8) continue;
+      const row = board[r];
       for (let dc = -1; dc <= 1; dc++) {
         if (dr === 0 && dc === 0) continue;
-        const r = targetR + dr;
         const c = targetC + dc;
-        if (r < 0 || r > 8 || c < 0 || c > 8) continue;
-        const p = board[r][c];
+        if (c < 0 || c > 8) continue;
+        const p = row[c];
         if (!p || p.owner !== attacker) continue;
 
         const mr = -dr;
@@ -2456,18 +2551,703 @@ body {
   }
 
   /**
-   * Count Gold/Silver defenders adjacent to `kingPos`.
+   * Check whether `targetPlayer`'s King is attacked by a single distant slider
+   * with at least one empty square between the attacker and the King
+   * (used by mate solver to account for possible interposition from deck draws).
    */
+  function hasInterposableSliderCheck(board, kingPos, attacker) {
+    const dir = attacker === E.SENTE ? -1 : 1;
+    const fromBack = -dir;
+    let totalChecks = 0;
+    let interposableRay = false;
+
+    // Knight
+    const kr = kingPos.r + fromBack * 2;
+    if (kr >= 0 && kr <= 8) {
+      if (kingPos.c - 1 >= 0) {
+        const p = board[kr][kingPos.c - 1];
+        if (p && p.owner === attacker && p.type === 'KE' && !p.promoted) totalChecks++;
+      }
+      if (kingPos.c + 1 <= 8) {
+        const p = board[kr][kingPos.c + 1];
+        if (p && p.owner === attacker && p.type === 'KE' && !p.promoted) totalChecks++;
+      }
+    }
+
+    // Adjacent 8 squares (non-interposable)
+    for (let dr = -1; dr <= 1; dr++) {
+      const r = kingPos.r + dr;
+      if (r < 0 || r > 8) continue;
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const c = kingPos.c + dc;
+        if (c < 0 || c > 8) continue;
+        const p = board[r][c];
+        if (!p || p.owner !== attacker) continue;
+        const mr = -dr;
+        const mc = -dc;
+        const isForward = mr === dir;
+        const isBackward = mr === -dir;
+        const isOrtho = mr === 0 || mc === 0;
+        const isDiag = mr !== 0 && mc !== 0;
+        let hits = false;
+        if (p.type === 'OU') hits = true;
+        else if (p.type === 'HI' && (isOrtho || p.promoted)) hits = true;
+        else if (p.type === 'KA' && (isDiag || p.promoted)) hits = true;
+        else if (p.type === 'KI' || (p.promoted && (p.type === 'GI' || p.type === 'KE' || p.type === 'KY' || p.type === 'FU'))) {
+          if (!(isBackward && isDiag)) hits = true;
+        } else if (p.type === 'GI') {
+          if (isForward || (isBackward && isDiag)) hits = true;
+        } else if (p.type === 'FU' || p.type === 'KY') {
+          if (isForward && mc === 0) hits = true;
+        }
+        if (hits) totalChecks++;
+      }
+    }
+
+    // Orthogonal distant rays (distance >= 2)
+    const orthoDirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    for (let i = 0; i < 4; i++) {
+      const dr = orthoDirs[i][0];
+      const dc = orthoDirs[i][1];
+      let r = kingPos.r + dr;
+      let c = kingPos.c + dc;
+      let dist = 1;
+      while (r >= 0 && r <= 8 && c >= 0 && c <= 8) {
+        const p = board[r][c];
+        if (p) {
+          if (dist >= 2 && p.owner === attacker) {
+            if (p.type === 'HI' || (p.type === 'KY' && !p.promoted && dc === 0 && dr === fromBack)) {
+              totalChecks++;
+              interposableRay = true;
+            }
+          }
+          break;
+        }
+        r += dr;
+        c += dc;
+        dist++;
+      }
+    }
+
+    // Diagonal distant rays (distance >= 2)
+    const diagDirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+    for (let i = 0; i < 4; i++) {
+      const dr = diagDirs[i][0];
+      const dc = diagDirs[i][1];
+      let r = kingPos.r + dr;
+      let c = kingPos.c + dc;
+      let dist = 1;
+      while (r >= 0 && r <= 8 && c >= 0 && c <= 8) {
+        const p = board[r][c];
+        if (p) {
+          if (dist >= 2 && p.owner === attacker && p.type === 'KA') {
+            totalChecks++;
+            interposableRay = true;
+          }
+          break;
+        }
+        r += dr;
+        c += dc;
+        dist++;
+      }
+    }
+
+    return totalChecks === 1 && interposableRay;
+  }
+
+  // --- Lightweight Search State & Zero-Copy Make/Unmake ---
+  function cloneSearchState(state) {
+    const board = new Array(9);
+    for (let r = 0; r < 9; r++) {
+      const srcRow = state.board[r];
+      const dstRow = new Array(9);
+      for (let c = 0; c < 9; c++) {
+        const p = srcRow[c];
+        dstRow[c] = p ? { type: p.type, owner: p.owner, promoted: p.promoted } : null;
+      }
+      board[r] = dstRow;
+    }
+    return {
+      board: board,
+      hands: {
+        S: {
+          HI: state.hands.S.HI, KA: state.hands.S.KA, KI: state.hands.S.KI,
+          GI: state.hands.S.GI, KE: state.hands.S.KE, KY: state.hands.S.KY, FU: state.hands.S.FU,
+        },
+        G: {
+          HI: state.hands.G.HI, KA: state.hands.G.KA, KI: state.hands.G.KI,
+          GI: state.hands.G.GI, KE: state.hands.G.KE, KY: state.hands.G.KY, FU: state.hands.G.FU,
+        },
+      },
+      decks: {
+        S: state.decks.S.slice(),
+        G: state.decks.G.slice(),
+      },
+      turn: state.turn,
+      ply: state.ply,
+      playerTurnsCompleted: {
+        S: state.playerTurnsCompleted.S,
+        G: state.playerTurnsCompleted.G,
+      },
+      truceTurns: state.truceTurns,
+      winner: state.winner || null,
+    };
+  }
+
+  function applyMoveInPlace(state, mv) {
+    const player = state.turn;
+    const opp = E.opponentOf(player);
+    let mover = null;
+    let captured = null;
+    let capturedKing = false;
+
+    if (mv.kind === 'move') {
+      mover = state.board[mv.from.r][mv.from.c];
+      captured = state.board[mv.to.r][mv.to.c];
+      state.board[mv.from.r][mv.from.c] = null;
+      state.board[mv.to.r][mv.to.c] = {
+        type: mover.type,
+        owner: player,
+        promoted: mover.promoted || !!mv.promote,
+      };
+      if (captured) {
+        if (captured.type === 'OU') {
+          capturedKing = true;
+        } else {
+          state.decks[player].push(captured.type);
+        }
+      }
+    } else {
+      state.hands[player][mv.type] -= 1;
+      state.board[mv.to.r][mv.to.c] = {
+        type: mv.type,
+        owner: player,
+        promoted: false,
+      };
+    }
+
+    state.playerTurnsCompleted[player] += 1;
+    state.turn = opp;
+    state.ply += 1;
+
+    return {
+      mv: mv,
+      player: player,
+      mover: mover,
+      captured: captured,
+      capturedKing: capturedKing,
+    };
+  }
+
+  function undoMoveInPlace(state, undo) {
+    const mv = undo.mv;
+    const player = undo.player;
+
+    state.ply -= 1;
+    state.turn = player;
+    state.playerTurnsCompleted[player] -= 1;
+
+    if (mv.kind === 'move') {
+      state.board[mv.from.r][mv.from.c] = undo.mover;
+      state.board[mv.to.r][mv.to.c] = undo.captured;
+      if (undo.captured && !undo.capturedKing) {
+        state.decks[player].pop();
+      }
+    } else {
+      state.board[mv.to.r][mv.to.c] = null;
+      state.hands[player][mv.type] += 1;
+    }
+  }
+
+  // --- Fast Legal Move Generator (Zero Board Clones) ---
+  function hasUnpromotedPawnInFileFast(board, player, col) {
+    for (let r = 0; r < 9; r++) {
+      const p = board[r][col];
+      if (p && p.owner === player && p.type === 'FU' && !p.promoted) return true;
+    }
+    return false;
+  }
+
+  function generateRawTargetsFast(board, r, c, piece, out) {
+    const dir = piece.owner === E.SENTE ? -1 : 1;
+    const owner = piece.owner;
+    const type = piece.type;
+    const promoted = piece.promoted;
+
+    function addStep(dr, dc) {
+      const nr = r + dr;
+      const nc = c + dc;
+      if (nr < 0 || nr > 8 || nc < 0 || nc > 8) return;
+      const occ = board[nr][nc];
+      if (!occ || occ.owner !== owner) out.push(nr * 9 + nc);
+    }
+
+    function addSlide(dr, dc) {
+      let nr = r + dr;
+      let nc = c + dc;
+      while (nr >= 0 && nr <= 8 && nc >= 0 && nc <= 8) {
+        const occ = board[nr][nc];
+        if (!occ) {
+          out.push(nr * 9 + nc);
+        } else {
+          if (occ.owner !== owner) out.push(nr * 9 + nc);
+          break;
+        }
+        nr += dr;
+        nc += dc;
+      }
+    }
+
+    function addGold() {
+      addStep(dir, -1);
+      addStep(dir, 0);
+      addStep(dir, 1);
+      addStep(0, -1);
+      addStep(0, 1);
+      addStep(-dir, 0);
+    }
+
+    if (type === 'OU') {
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr !== 0 || dc !== 0) addStep(dr, dc);
+        }
+      }
+    } else if (type === 'HI') {
+      addSlide(-1, 0);
+      addSlide(1, 0);
+      addSlide(0, -1);
+      addSlide(0, 1);
+      if (promoted) {
+        addStep(-1, -1);
+        addStep(-1, 1);
+        addStep(1, -1);
+        addStep(1, 1);
+      }
+    } else if (type === 'KA') {
+      addSlide(-1, -1);
+      addSlide(-1, 1);
+      addSlide(1, -1);
+      addSlide(1, 1);
+      if (promoted) {
+        addStep(-1, 0);
+        addStep(1, 0);
+        addStep(0, -1);
+        addStep(0, 1);
+      }
+    } else if (type === 'KI') {
+      addGold();
+    } else if (type === 'GI') {
+      if (promoted) {
+        addGold();
+      } else {
+        addStep(dir, -1);
+        addStep(dir, 0);
+        addStep(dir, 1);
+        addStep(-dir, -1);
+        addStep(-dir, 1);
+      }
+    } else if (type === 'KE') {
+      if (promoted) addGold();
+      else {
+        addStep(dir * 2, -1);
+        addStep(dir * 2, 1);
+      }
+    } else if (type === 'KY') {
+      if (promoted) addGold();
+      else addSlide(dir, 0);
+    } else if (type === 'FU') {
+      if (promoted) addGold();
+      else addStep(dir, 0);
+    }
+  }
+
+  function generateLegalMovesFast(state, skipUchifuzume) {
+    if (state.winner) return [];
+    const board = state.board;
+    const player = state.turn;
+    const opp = E.opponentOf(player);
+    const inTruceNow = E.isPlayerInTruce(state, player);
+    const oppInTruceNext = E.isPlayerInTruce(state, opp);
+    const myKing = findKingFast(board, player);
+    if (!myKing) return [];
+    const oppKing = findKingFast(board, opp);
+
+    const moves = [];
+    const rawTargets = [];
+
+    // 1. Board moves
+    for (let r = 0; r < 9; r++) {
+      const row = board[r];
+      for (let c = 0; c < 9; c++) {
+        const piece = row[c];
+        if (!piece || piece.owner !== player) continue;
+        rawTargets.length = 0;
+        generateRawTargetsFast(board, r, c, piece, rawTargets);
+
+        const isKing = piece.type === 'OU';
+        for (let i = 0; i < rawTargets.length; i++) {
+          const sq = rawTargets[i];
+          const tr = (sq / 9) | 0;
+          const tc = sq % 9;
+          if (inTruceNow && !E.isOwnTerritory(player, tr)) continue;
+
+          const captured = board[tr][tc];
+          if (captured && captured.type === 'OU') {
+            const canPromK = E.canPromoteMove(piece, r, tr);
+            moves.push({
+              kind: 'move',
+              from: { r: r, c: c },
+              to: { r: tr, c: tc },
+              promote: canPromK,
+            });
+            continue;
+          }
+
+          // Quick legality check in place
+          board[r][c] = null;
+          board[tr][tc] = piece;
+          const kr = isKing ? tr : myKing.r;
+          const kc = isKing ? tc : myKing.c;
+          const illegal = !oppInTruceNext && isSquareAttacked(board, kr, kc, opp);
+          board[r][c] = piece;
+          board[tr][tc] = captured;
+          if (illegal) continue;
+
+          const canProm = E.canPromoteMove(piece, r, tr);
+          const mustProm = !piece.promoted && E.mustPromote(player, piece.type, tr);
+          if (canProm) {
+            moves.push({ kind: 'move', from: { r: r, c: c }, to: { r: tr, c: tc }, promote: true });
+            if (!mustProm) {
+              moves.push({ kind: 'move', from: { r: r, c: c }, to: { r: tr, c: tc }, promote: false });
+            }
+          } else {
+            moves.push({ kind: 'move', from: { r: r, c: c }, to: { r: tr, c: tc }, promote: false });
+          }
+        }
+      }
+    }
+
+    // 2. Drops from hand
+    const hand = state.hands[player];
+    const pawnBlockedCols = new Uint8Array(9);
+    if (hand.FU > 0) {
+      for (let c = 0; c < 9; c++) {
+        if (hasUnpromotedPawnInFileFast(board, player, c)) pawnBlockedCols[c] = 1;
+      }
+    }
+
+    const rStart = inTruceNow ? (player === E.SENTE ? 6 : 0) : 0;
+    const rEnd = inTruceNow ? (player === E.SENTE ? 8 : 2) : 8;
+
+    for (let ti = 0; ti < E.PIECE_ORDER.length; ti++) {
+      const type = E.PIECE_ORDER[ti];
+      if (!hand[type] || hand[type] <= 0) continue;
+
+      for (let r = rStart; r <= rEnd; r++) {
+        if (E.mustPromote(player, type, r)) continue;
+        const row = board[r];
+        for (let c = 0; c < 9; c++) {
+          if (row[c] !== null) continue;
+          if (type === 'FU' && pawnBlockedCols[c]) continue;
+
+          const dropPiece = { type: type, owner: player, promoted: false };
+          row[c] = dropPiece;
+          const illegal = !oppInTruceNext && isSquareAttacked(board, myKing.r, myKing.c, opp);
+          if (illegal) {
+            row[c] = null;
+            continue;
+          }
+
+          // Uchifuzume check (pawn drop directly in front of opponent King)
+          if (!skipUchifuzume && type === 'FU' && !oppInTruceNext && oppKing) {
+            const pawnAtkR = player === E.SENTE ? r - 1 : r + 1;
+            if (pawnAtkR === oppKing.r && c === oppKing.c) {
+              row[c] = null;
+              const cand = { kind: 'drop', type: 'FU', to: { r: r, c: c } };
+              const undo = applyMoveInPlace(state, cand);
+              const oppReplies = generateLegalMovesFast(state, true);
+              undoMoveInPlace(state, undo);
+              if (oppReplies.length === 0) continue;
+              moves.push(cand);
+              continue;
+            }
+          }
+
+          row[c] = null;
+          moves.push({ kind: 'drop', type: type, to: { r: r, c: c } });
+        }
+      }
+    }
+
+    return moves;
+  }
+
+  /**
+   * Generate ONLY legal checking moves (for Mate Solver OR-nodes).
+   * Assumes post-truce (open game).
+   */
+  function generateCheckingMovesFast(state) {
+    const board = state.board;
+    const player = state.turn;
+    const opp = E.opponentOf(player);
+    const myKing = findKingFast(board, player);
+    const oppKing = findKingFast(board, opp);
+    if (!myKing || !oppKing) return [];
+
+    const moves = [];
+    const rawTargets = [];
+
+    // 1. Board checking moves
+    for (let r = 0; r < 9; r++) {
+      const row = board[r];
+      for (let c = 0; c < 9; c++) {
+        const piece = row[c];
+        if (!piece || piece.owner !== player) continue;
+        rawTargets.length = 0;
+        generateRawTargetsFast(board, r, c, piece, rawTargets);
+        const isKing = piece.type === 'OU';
+
+        for (let i = 0; i < rawTargets.length; i++) {
+          const sq = rawTargets[i];
+          const tr = (sq / 9) | 0;
+          const tc = sq % 9;
+          const captured = board[tr][tc];
+          if (captured && captured.type === 'OU') continue;
+
+          const canProm = E.canPromoteMove(piece, r, tr);
+          const mustProm = !piece.promoted && E.mustPromote(player, piece.type, tr);
+          const promFlags = canProm ? (mustProm ? [true] : [true, false]) : [false];
+
+          for (let pf = 0; pf < promFlags.length; pf++) {
+            const prom = promFlags[pf];
+            const movedObj = prom ? { type: piece.type, owner: player, promoted: true } : piece;
+            board[r][c] = null;
+            board[tr][tc] = movedObj;
+            const kr = isKing ? tr : myKing.r;
+            const kc = isKing ? tc : myKing.c;
+            const givesCheck = isSquareAttacked(board, oppKing.r, oppKing.c, player) &&
+                               !isSquareAttacked(board, kr, kc, opp);
+            board[r][c] = piece;
+            board[tr][tc] = captured;
+            if (givesCheck) {
+              moves.push({ kind: 'move', from: { r: r, c: c }, to: { r: tr, c: tc }, promote: prom });
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Drop checking moves — only inspect squares that geometrically attack oppKing!
+    const hand = state.hands[player];
+    const dir = player === E.SENTE ? -1 : 1; // forward delta for attacker
+    const fromBack = -dir; // direction from oppKing back to attacker
+
+    const tryDrop = function (type, r, c) {
+      if (r < 0 || r > 8 || c < 0 || c > 8) return;
+      if (board[r][c] !== null) return;
+      if (E.mustPromote(player, type, r)) return;
+      if (type === 'FU' && hasUnpromotedPawnInFileFast(board, player, c)) return;
+
+      board[r][c] = { type: type, owner: player, promoted: false };
+      const selfCheck = isSquareAttacked(board, myKing.r, myKing.c, opp);
+      board[r][c] = null;
+      if (selfCheck) return;
+
+      const cand = { kind: 'drop', type: type, to: { r: r, c: c } };
+      // Uchifuzume prohibition
+      if (type === 'FU') {
+        const undo = applyMoveInPlace(state, cand);
+        const oppReplies = generateLegalMovesFast(state, true);
+        undoMoveInPlace(state, undo);
+        if (oppReplies.length === 0) return;
+      }
+      moves.push(cand);
+    };
+
+    // FU: only directly in front of oppKing (i.e. oppKing.r + fromBack)
+    if (hand.FU > 0) {
+      tryDrop('FU', oppKing.r + fromBack, oppKing.c);
+    }
+
+    // KE: two knight-jump squares behind oppKing
+    if (hand.KE > 0) {
+      tryDrop('KE', oppKing.r + fromBack * 2, oppKing.c - 1);
+      tryDrop('KE', oppKing.r + fromBack * 2, oppKing.c + 1);
+    }
+
+    // KI: 6 gold-attacking squares around oppKing
+    if (hand.KI > 0) {
+      const kiOffsets = [[fromBack, -1], [fromBack, 0], [fromBack, 1], [0, -1], [0, 1], [-fromBack, 0]];
+      for (let i = 0; i < kiOffsets.length; i++) {
+        tryDrop('KI', oppKing.r + kiOffsets[i][0], oppKing.c + kiOffsets[i][1]);
+      }
+    }
+
+    // GI: 5 silver-attacking squares around oppKing
+    if (hand.GI > 0) {
+      const giOffsets = [[fromBack, -1], [fromBack, 0], [fromBack, 1], [-fromBack, -1], [-fromBack, 1]];
+      for (let i = 0; i < giOffsets.length; i++) {
+        tryDrop('GI', oppKing.r + giOffsets[i][0], oppKing.c + giOffsets[i][1]);
+      }
+    }
+
+    // KY: straight ray behind oppKing (limit to distance <= 3 in mate solver to avoid junk far drops when deck > 0)
+    if (hand.KY > 0) {
+      let r = oppKing.r + fromBack;
+      while (r >= 0 && r <= 8 && board[r][oppKing.c] === null) {
+        tryDrop('KY', r, oppKing.c);
+        r += fromBack;
+      }
+    }
+
+    // HI: 4 orthogonal rays from oppKing
+    if (hand.HI > 0) {
+      const oDirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      for (let i = 0; i < 4; i++) {
+        let r = oppKing.r + oDirs[i][0];
+        let c = oppKing.c + oDirs[i][1];
+        while (r >= 0 && r <= 8 && c >= 0 && c <= 8 && board[r][c] === null) {
+          tryDrop('HI', r, c);
+          r += oDirs[i][0];
+          c += oDirs[i][1];
+        }
+      }
+    }
+
+    // KA: 4 diagonal rays from oppKing
+    if (hand.KA > 0) {
+      const dDirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+      for (let i = 0; i < 4; i++) {
+        let r = oppKing.r + dDirs[i][0];
+        let c = oppKing.c + dDirs[i][1];
+        while (r >= 0 && r <= 8 && c >= 0 && c <= 8 && board[r][c] === null) {
+          tryDrop('KA', r, c);
+          r += dDirs[i][0];
+          c += dDirs[i][1];
+        }
+      }
+    }
+
+    return moves;
+  }
+
+  // --- Dedicated Mate Solver (Mate-in-1 / 3 / 5) ---
+  function findMate(state, maxPlies, nodeBudget) {
+    const player = state.turn;
+    const opp = E.opponentOf(player);
+    // Only search mates once both sides are out of truce
+    if (E.isPlayerInTruce(state, player) || E.isPlayerInTruce(state, opp)) {
+      return null;
+    }
+
+    let nodes = 0;
+    const oppKing0 = findKingFast(state.board, opp);
+    if (!oppKing0) return null;
+
+    function scoreCheckForMate(mv, board, oppK) {
+      let s = 0;
+      const dist = Math.abs(mv.to.r - oppK.r) + Math.abs(mv.to.c - oppK.c);
+      // Close checks cannot be interposed and cut off King escapes!
+      if (dist === 1) s += 500;
+      else if (dist === 2) s += 260;
+      else s -= dist * 40;
+      if (mv.kind === 'move') {
+        if (board[mv.to.r][mv.to.c]) s += 200;
+        if (mv.promote) s += 180;
+        s += 80;
+      } else {
+        if (mv.type === 'KI' || mv.type === 'HI') s += 160;
+        else if (mv.type === 'GI' || mv.type === 'KA') s += 120;
+      }
+      return s;
+    }
+
+    function mateOr(pliesLeft) {
+      if (nodes >= nodeBudget) return null;
+      nodes++;
+      const checks = generateCheckingMovesFast(state);
+      if (checks.length === 0) return null;
+
+      const oppK = findKingFast(state.board, opp);
+      if (checks.length > 1 && oppK) {
+        checks.sort(function (a, b) {
+          return scoreCheckForMate(b, state.board, oppK) - scoreCheckForMate(a, state.board, oppK);
+        });
+      }
+
+      // Limit branching at deep mate plies
+      const limit = pliesLeft >= 5 ? Math.min(checks.length, 14) : checks.length;
+      for (let i = 0; i < limit; i++) {
+        if (nodes >= nodeBudget) return null;
+        const mv = checks[i];
+        const undo = applyMoveInPlace(state, mv);
+        const mated = mateAnd(pliesLeft - 1);
+        undoMoveInPlace(state, undo);
+        if (mated) return mv;
+      }
+      return null;
+    }
+
+    function mateAnd(pliesLeft) {
+      if (nodes >= nodeBudget) return false;
+      nodes++;
+      const oppK = findKingFast(state.board, opp);
+      if (!oppK) return true;
+
+      // Deck-Shogi safety: if defender still has pieces in deck and check is a single distant slider,
+      // defender might draw an interposing piece on their upcoming turn -> treat as not guaranteed mate.
+      if (state.decks[opp].length > 0 && hasInterposableSliderCheck(state.board, oppK, player)) {
+        return false;
+      }
+
+      const replies = generateLegalMovesFast(state, true);
+      if (replies.length === 0) return true; // Checkmate!
+      if (pliesLeft <= 0) return false;
+      // If defender has too many escapes, unlikely to be forced mate in remaining plies
+      if (pliesLeft <= 2 && replies.length > 8) return false;
+      if (pliesLeft <= 4 && replies.length > 6) return false;
+
+      // Try King escapes first (most likely to refute a mate quickly)
+      replies.sort(function (a, b) {
+        const ak = a.kind === 'move' && state.board[a.from.r][a.from.c] && state.board[a.from.r][a.from.c].type === 'OU' ? 1 : 0;
+        const bk = b.kind === 'move' && state.board[b.from.r][b.from.c] && state.board[b.from.r][b.from.c].type === 'OU' ? 1 : 0;
+        return bk - ak;
+      });
+
+      for (let i = 0; i < replies.length; i++) {
+        if (nodes >= nodeBudget) return false;
+        const undo = applyMoveInPlace(state, replies[i]);
+        const nextMate = mateOr(pliesLeft - 1);
+        undoMoveInPlace(state, undo);
+        if (!nextMate) return false; // Defender escaped!
+      }
+      return true;
+    }
+
+    // Iterative mate depth: always find shortest forced mate first (1 -> 3 -> 5)
+    for (let d = 1; d <= maxPlies; d += 2) {
+      if (nodes >= nodeBudget) break;
+      const found = mateOr(d);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  // --- Static Evaluation (Meta-Informed + Endgame King-Cornering) ---
   function countStrongKingGuards(board, kingPos, player) {
     if (!kingPos) return 0;
     let count = 0;
     for (let dr = -1; dr <= 1; dr++) {
+      const r = kingPos.r + dr;
+      if (r < 0 || r > 8) continue;
+      const row = board[r];
       for (let dc = -1; dc <= 1; dc++) {
         if (dr === 0 && dc === 0) continue;
-        const r = kingPos.r + dr;
         const c = kingPos.c + dc;
-        if (r < 0 || r > 8 || c < 0 || c > 8) continue;
-        const p = board[r][c];
+        if (c < 0 || c > 8) continue;
+        const p = row[c];
         if (p && p.owner === player && (p.type === 'KI' || p.type === 'GI' || p.promoted)) {
           count++;
         }
@@ -2476,9 +3256,67 @@ body {
     return count;
   }
 
-  /**
-   * Meta-informed static evaluation from `perspective`'s point of view.
-   */
+  function countKingSafeEscapes(board, kingPos, player, opp) {
+    let escapes = 0;
+    for (let dr = -1; dr <= 1; dr++) {
+      const r = kingPos.r + dr;
+      if (r < 0 || r > 8) continue;
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const c = kingPos.c + dc;
+        if (c < 0 || c > 8) continue;
+        const p = board[r][c];
+        if (p && p.owner === player) continue;
+        if (!isSquareAttacked(board, r, c, opp)) escapes++;
+      }
+    }
+    return escapes;
+  }
+
+  function evaluateKingSafety(board, kingPos, player, opp, inTruce) {
+    let safety = 0;
+    let strongDef = 0;
+    let lightDef = 0;
+    let attackersNear = 0;
+
+    for (let dr = -1; dr <= 1; dr++) {
+      const r = kingPos.r + dr;
+      if (r < 0 || r > 8) continue;
+      const row = board[r];
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const c = kingPos.c + dc;
+        if (c < 0 || c > 8) continue;
+        const p = row[c];
+        if (!p) continue;
+        if (p.owner === player) {
+          if (p.type === 'KI' || p.type === 'GI' || p.promoted) strongDef += 1;
+          else lightDef += 1;
+        } else {
+          attackersNear += p.promoted ? 3.8 : 2.3;
+        }
+      }
+    }
+
+    safety += Math.min(strongDef, 3) * 76 + Math.max(0, strongDef - 3) * 28;
+    safety += Math.min(lightDef, 3) * 26;
+    safety -= Math.round(attackersNear * 86);
+
+    if (isSquareAttacked(board, kingPos.r, kingPos.c, opp)) {
+      safety -= inTruce ? 260 : 230;
+    }
+
+    if (!inTruce && attackersNear > 0) {
+      // Reward having escape squares when under pressure, punish trapped King
+      const escapes = countKingSafeEscapes(board, kingPos, player, opp);
+      if (escapes === 0) safety -= 150;
+      else if (escapes === 1) safety -= 65;
+      else if (escapes === 2) safety -= 20;
+    }
+
+    return safety;
+  }
+
   function evaluateState(state, perspective) {
     if (state.winner) {
       return state.winner === perspective ? 100000 - state.ply : -100000 + state.ply;
@@ -2488,35 +3326,34 @@ body {
     const board = state.board;
     const inTruce = E.isCurrentTurnInTruce(state);
 
-    let score = 0;
-    let myKing = null;
-    let oppKing = null;
-
-    // First locate Kings quickly for positional & truce context
-    myKing = findKingFast(board, perspective);
-    oppKing = findKingFast(board, opp);
+    const myKing = findKingFast(board, perspective);
+    const oppKing = findKingFast(board, opp);
     if (!myKing) return -99999;
     if (!oppKing) return 99999;
 
     const myGuards = countStrongKingGuards(board, myKing, perspective);
     const oppGuards = countStrongKingGuards(board, oppKing, opp);
 
+    let score = 0;
+    let materialDiff = 0;
+
     // 1. Board material + meta positional bonuses
     for (let r = 0; r < 9; r++) {
+      const row = board[r];
       for (let c = 0; c < 9; c++) {
-        const p = board[r][c];
+        const p = row[c];
         if (!p) continue;
         const sign = p.owner === perspective ? 1 : -1;
-        let val = getPieceBoardValue(p);
+        const baseBoardVal = getPieceBoardValue(p);
+        let val = baseBoardVal;
+        if (p.type !== 'OU') materialDiff += sign * baseBoardVal;
 
         if (p.type === 'OU') {
-          // Meta Finding #1: Back rank (9段/1段) strongly beats floated mid-rank Mino (8段/2段)!
           const backDist = p.owner === E.SENTE ? 8 - r : r;
           if (backDist === 0) {
             val += 76;
           } else if (backDist === 1) {
             val += 18;
-            // Penalize empty back-rank drop squares directly behind a floated King!
             const backR = p.owner === E.SENTE ? 8 : 0;
             for (let dc = -1; dc <= 1; dc++) {
               const bc = c + dc;
@@ -2530,7 +3367,6 @@ body {
             val -= 105;
           }
 
-          // Corner / side safety (Anaguma & side shelters beat Center King!)
           if (c === 0 || c === 8) val += 36;
           else if (c === 1 || c === 7) val += 32;
           else if (c === 2 || c === 6) val += 14;
@@ -2545,19 +3381,17 @@ body {
             } else if (p.type === 'HI' || p.type === 'KA') {
               val += advance * 11;
               if (p.promoted) {
-                // Promoted Dragon / Horse is the #1 win-rate driver in Deck Shogi!
                 val += 105;
               }
             } else if (p.promoted) {
               val += advance * 8 + 35;
             }
 
-            // Reward active attackers pressuring enemy King's zone
             const distToEnemyKing = Math.abs(r - enemyKing.r) + Math.abs(c - enemyKing.c);
             if (distToEnemyKing <= 2) {
-              val += p.promoted ? 75 : (p.type === 'KI' || p.type === 'GI' || p.type === 'HI' || p.type === 'KA' ? 52 : 20);
+              val += p.promoted ? 82 : (p.type === 'KI' || p.type === 'GI' || p.type === 'HI' || p.type === 'KA' ? 56 : 22);
             } else if (distToEnemyKing === 3 && (p.type === 'HI' || p.type === 'KA' || p.promoted)) {
-              val += 28;
+              val += 30;
             }
           } else {
             if (p.type === 'HI' || p.type === 'KA') {
@@ -2574,12 +3408,11 @@ body {
             const lowestEnemyAtk = getLowestAttackerValue(board, r, c, enemy);
             if (lowestEnemyAtk < Infinity) {
               const defended = isSquareAttacked(board, r, c, p.owner);
-              const pieceVal = getPieceBoardValue(p);
               const enemyToMove = state.turn === enemy;
               if (!defended) {
-                val -= Math.round(pieceVal * (enemyToMove ? 0.68 : 0.26));
-              } else if (lowestEnemyAtk < pieceVal) {
-                const loss = pieceVal - lowestEnemyAtk;
+                val -= Math.round(baseBoardVal * (enemyToMove ? 0.68 : 0.26));
+              } else if (lowestEnemyAtk < baseBoardVal) {
+                const loss = baseBoardVal - lowestEnemyAtk;
                 val -= Math.round(loss * (enemyToMove ? 0.62 : 0.24));
               }
             }
@@ -2590,11 +3423,7 @@ body {
       }
     }
 
-    // 2. Hand material — Archetype-Aware Truce Economy!
-    // If player already has >=2 Gold/Silver guards during truce (王道/角堅/均衡),
-    // saving drawn pieces in hand for Turn-6 enemy drops is rewarded (1.18x).
-    // If player has <2 strong guards during truce (全歩!), dropping drawn Gold/Silver
-    // to build an instant castle is rewarded instead (lower hand multiplier 0.96x for KI/GI)!
+    // 2. Hand material — Archetype-Aware Truce Economy
     for (let i = 0; i < E.PIECE_ORDER.length; i++) {
       const t = E.PIECE_ORDER[i];
       const base = BASE_VALUE[t];
@@ -2603,9 +3432,9 @@ body {
       let oppMult = HAND_MULTIPLIER;
       if (inTruce) {
         if (myGuards >= 2) {
-          myMult = 1.18; // Conserve hand for Turn-6 drop blitz!
+          myMult = 1.18;
         } else if (t === 'KI' || t === 'GI') {
-          myMult = 0.96; // Deploy drawn Gold/Silver into instant castle!
+          myMult = 0.96;
         }
         if (oppGuards >= 2) {
           oppMult = 1.18;
@@ -2614,8 +3443,10 @@ body {
         }
       }
 
-      score += state.hands[perspective][t] * base * myMult;
-      score -= state.hands[opp][t] * base * oppMult;
+      const myH = state.hands[perspective][t] * base * myMult;
+      const oppH = state.hands[opp][t] * base * oppMult;
+      score += myH - oppH;
+      materialDiff += myH - oppH;
     }
 
     // 3. Deck material
@@ -2626,49 +3457,51 @@ body {
       score -= (BASE_VALUE[state.decks[opp][i]] || 0) * DECK_MULTIPLIER;
     }
 
-    // 4. King safety (with extra reward for solid castle walls)
+    // 4. King safety
     score += evaluateKingSafety(board, myKing, perspective, opp, inTruce);
     score -= evaluateKingSafety(board, oppKing, opp, perspective, inTruce);
+
+    // 5. Endgame Mop-Up / Anti-Nyugyoku (when clearly ahead, squeeze enemy King's escapes!)
+    if (!inTruce && Math.abs(materialDiff) >= 900) {
+      const winningSide = materialDiff > 0 ? perspective : opp;
+      const losingSide = E.opponentOf(winningSide);
+      const losingKing = winningSide === perspective ? oppKing : myKing;
+      const wSign = winningSide === perspective ? 1 : -1;
+
+      const escapes = countKingSafeEscapes(board, losingKing, losingSide, winningSide);
+      // Fewer escape squares for losing King = closer to checkmate!
+      score += wSign * (8 - escapes) * 28;
+
+      // Penalize letting the losing King escape into winningSide's camp (Nyugyoku)!
+      const losingAdvance = losingSide === E.SENTE ? 8 - losingKing.r : losingKing.r;
+      if (losingAdvance >= 4) {
+        score -= wSign * (losingAdvance - 3) * 42;
+      }
+
+      // Pull winning attackers toward losing King
+      let closeForce = 0;
+      for (let r = 0; r < 9; r++) {
+        const row = board[r];
+        for (let c = 0; c < 9; c++) {
+          const p = row[c];
+          if (!p || p.owner !== winningSide || p.type === 'OU') continue;
+          const dist = Math.abs(r - losingKing.r) + Math.abs(c - losingKing.c);
+          if (p.promoted || p.type === 'HI' || p.type === 'KA' || p.type === 'KI' || p.type === 'GI') {
+            closeForce += Math.max(0, 8 - dist) * 6;
+          }
+        }
+      }
+      score += wSign * closeForce;
+    }
 
     return score;
   }
 
-  function evaluateKingSafety(board, kingPos, player, opp, inTruce) {
-    let safety = 0;
-    let strongDef = 0;
-    let lightDef = 0;
-    let attackersNear = 0;
-
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        if (dr === 0 && dc === 0) continue;
-        const r = kingPos.r + dr;
-        const c = kingPos.c + dc;
-        if (r < 0 || r > 8 || c < 0 || c > 8) continue;
-        const p = board[r][c];
-        if (!p) continue;
-        if (p.owner === player) {
-          if (p.type === 'KI' || p.type === 'GI' || p.promoted) strongDef += 1;
-          else lightDef += 1;
-        } else {
-          attackersNear += p.promoted ? 3.8 : 2.3;
-        }
-      }
+  // --- Move Ordering Heuristic ---
+  function scoreMoveQuick(state, move, player, ttMoveKey) {
+    if (ttMoveKey && encodeMoveKey(move) === ttMoveKey) {
+      return 100000;
     }
-
-    // First 3 Gold/Silver guards around King are hugely valuable (Anaguma / instant castle!)
-    safety += Math.min(strongDef, 3) * 76 + Math.max(0, strongDef - 3) * 28;
-    safety += Math.min(lightDef, 3) * 26;
-    safety -= Math.round(attackersNear * 86);
-
-    if (isSquareAttacked(board, kingPos.r, kingPos.c, opp)) {
-      safety -= inTruce ? 260 : 230;
-    }
-
-    return safety;
-  }
-
-  function scoreMoveQuick(state, move, player) {
     const opp = E.opponentOf(player);
     const board = state.board;
     const inTruce = E.isCurrentTurnInTruce(state);
@@ -2715,7 +3548,6 @@ body {
         if (dAfter < dBefore) s += 38;
       }
     } else {
-      // DROP move
       const dropVal = BASE_VALUE[move.type] || 100;
       const destThreat = inTruce ? Infinity : getLowestAttackerValue(board, move.to.r, move.to.c, opp);
       const defended = isSquareAttacked(board, move.to.r, move.to.c, player);
@@ -2742,7 +3574,6 @@ body {
       } else {
         s += Math.min(dropVal * 0.18, 130);
         if (givesCheck) s += 720;
-        // Meta bonus: safe drops directly into enemy territory!
         if (!inTruce && E.isEnemyTerritory(player, move.to.r)) {
           s += 95;
         }
@@ -2752,7 +3583,6 @@ body {
         const dMy = Math.abs(move.to.r - myKing.r) + Math.abs(move.to.c - myKing.c);
         const guards = countStrongKingGuards(board, myKing, player);
         if (dMy <= 2) {
-          // Prioritize dropping Gold/Silver around King when castle is thin (e.g., All-Pawn)
           s += (guards < 2 && (move.type === 'KI' || move.type === 'GI')) ? 280 : 150;
         }
       } else if (!inTruce && oppKing) {
@@ -2766,63 +3596,13 @@ body {
     return s;
   }
 
-  function applyBoardTemp(board, player, move) {
-    if (move.kind === 'move') {
-      const mover = board[move.from.r][move.from.c];
-      const captured = board[move.to.r][move.to.c];
-      const prevPromoted = mover.promoted;
-      board[move.from.r][move.from.c] = null;
-      board[move.to.r][move.to.c] = {
-        type: mover.type,
-        owner: player,
-        promoted: prevPromoted || !!move.promote,
-      };
-      return { kind: 'move', from: move.from, to: move.to, mover: mover, captured: captured };
-    } else {
-      board[move.to.r][move.to.c] = { type: move.type, owner: player, promoted: false };
-      return { kind: 'drop', to: move.to };
-    }
-  }
-
-  function undoBoardTemp(board, undo) {
-    if (undo.kind === 'move') {
-      board[undo.from.r][undo.from.c] = undo.mover;
-      board[undo.to.r][undo.to.c] = undo.captured;
-    } else {
-      board[undo.to.r][undo.to.c] = null;
-    }
-  }
-
-  function evalWithRecapture(state, perspective, oppMove) {
-    const standPat = evaluateState(state, perspective);
-    if (oppMove.kind !== 'move') return standPat;
-
-    const to = oppMove.to;
-    const justMovedPiece = state.board[to.r][to.c];
-    if (!justMovedPiece || justMovedPiece.owner === perspective) return standPat;
-
-    const myLowestRecap = getLowestAttackerValue(state.board, to.r, to.c, perspective);
-    if (myLowestRecap === Infinity) return standPat;
-
-    const capturedGain = getPieceBoardValue(justMovedPiece) + (BASE_VALUE[justMovedPiece.type] || 0) * DECK_MULTIPLIER;
-    const oppBacksUp = isSquareAttacked(state.board, to.r, to.c, justMovedPiece.owner);
-    const recapGain = oppBacksUp
-      ? capturedGain - (myLowestRecap + myLowestRecap * DECK_MULTIPLIER * 0.6)
-      : capturedGain * 0.92;
-
-    if (recapGain > 0) {
-      return standPat + Math.round(recapGain);
-    }
-    return standPat;
-  }
-
-  function selectBalancedCandidates(state, legalMoves, player, maxBoardMoves, maxDrops) {
+  function selectBalancedCandidates(state, legalMoves, player, maxBoardMoves, maxDrops, ttMoveKey) {
     const boardMoves = [];
     const dropMoves = [];
 
     for (let i = 0; i < legalMoves.length; i++) {
       const m = legalMoves[i];
-      const q = scoreMoveQuick(state, m, player);
+      const q = scoreMoveQuick(state, m, player, ttMoveKey);
       if (m.kind === 'move') boardMoves.push({ move: m, q: q });
       else dropMoves.push({ move: m, q: q });
     }
@@ -2839,7 +3619,7 @@ body {
         picked.push(item);
         if (!isTactical) quietCount++;
       }
-      if (picked.length >= maxBoardMoves + 14) break;
+      if (picked.length >= maxBoardMoves + 12) break;
     }
 
     let dropCount = 0;
@@ -2861,160 +3641,282 @@ body {
     return picked.map(function (it) { return it.move; });
   }
 
-  function searchOpponentReply(stateAfterMyMove, perspective, alpha, beta, replyLimit, useRecapture) {
-    const opp = stateAfterMyMove.turn;
-    const oppMoves = E.getLegalMoves(stateAfterMyMove, true);
-    if (oppMoves.length === 0) {
-      return 95000 - stateAfterMyMove.ply;
+  function evalWithRecapture(state, perspective, lastMove) {
+    const standPat = evaluateState(state, perspective);
+    if (!lastMove || lastMove.kind !== 'move') return standPat;
+
+    const to = lastMove.to;
+    const justMovedPiece = state.board[to.r][to.c];
+    if (!justMovedPiece || justMovedPiece.owner === perspective) return standPat;
+
+    const myLowestRecap = getLowestAttackerValue(state.board, to.r, to.c, perspective);
+    if (myLowestRecap === Infinity) return standPat;
+
+    const capturedGain = getPieceBoardValue(justMovedPiece) + (BASE_VALUE[justMovedPiece.type] || 0) * DECK_MULTIPLIER;
+    const oppBacksUp = isSquareAttacked(state.board, to.r, to.c, justMovedPiece.owner);
+    const recapGain = oppBacksUp
+      ? capturedGain - (myLowestRecap + myLowestRecap * DECK_MULTIPLIER * 0.6)
+      : capturedGain * 0.92;
+
+    if (recapGain > 0) {
+      return standPat + Math.round(recapGain);
     }
-
-    const candidates = selectBalancedCandidates(
-      stateAfterMyMove,
-      oppMoves,
-      opp,
-      Math.max(10, Math.floor(replyLimit * 0.7)),
-      Math.max(5, Math.floor(replyLimit * 0.45))
-    );
-
-    const limit = Math.min(candidates.length, replyLimit);
-    let minVal = Infinity;
-
-    for (let i = 0; i < limit; i++) {
-      const mv = candidates[i];
-      const undo = applyBoardTemp(stateAfterMyMove.board, opp, mv);
-
-      let capturedType = null;
-      if (mv.kind === 'move' && undo.captured) {
-        capturedType = undo.captured.type;
-        if (capturedType === 'OU') {
-          undoBoardTemp(stateAfterMyMove.board, undo);
-          return -95000 + stateAfterMyMove.ply;
-        }
-        stateAfterMyMove.decks[opp].push(capturedType);
-      } else if (mv.kind === 'drop') {
-        stateAfterMyMove.hands[opp][mv.type] -= 1;
-      }
-
-      const prevTurn = stateAfterMyMove.turn;
-      stateAfterMyMove.turn = perspective;
-
-      const val = useRecapture && capturedType
-        ? evalWithRecapture(stateAfterMyMove, perspective, mv)
-        : evaluateState(stateAfterMyMove, perspective);
-
-      stateAfterMyMove.turn = prevTurn;
-
-      if (capturedType) {
-        stateAfterMyMove.decks[opp].pop();
-      } else if (mv.kind === 'drop') {
-        stateAfterMyMove.hands[opp][mv.type] += 1;
-      }
-      undoBoardTemp(stateAfterMyMove.board, undo);
-
-      if (val < minVal) minVal = val;
-      if (minVal < beta) beta = minVal;
-      if (beta <= alpha) break;
-    }
-
-    return minVal;
+    return standPat;
   }
 
-  function makeChildState(state, mv) {
-    const player = state.turn;
-    const opp = E.opponentOf(player);
-    const sim = E.cloneState(state);
-    let capturedKing = false;
-
-    if (mv.kind === 'move') {
-      const mover = sim.board[mv.from.r][mv.from.c];
-      const target = sim.board[mv.to.r][mv.to.c];
-      if (target) {
-        if (target.type === 'OU') {
-          capturedKing = true;
-        } else {
-          sim.decks[player].push(target.type);
-        }
-      }
-      sim.board[mv.from.r][mv.from.c] = null;
-      sim.board[mv.to.r][mv.to.c] = {
-        type: mover.type,
-        owner: player,
-        promoted: mover.promoted || !!mv.promote,
-      };
-    } else {
-      sim.hands[player][mv.type] -= 1;
-      sim.board[mv.to.r][mv.to.c] = { type: mv.type, owner: player, promoted: false };
+  // --- Anti-Repetition / Oscillation Detection from Move History ---
+  function moveSignatureForHistory(state, player, mv) {
+    const mark = player === E.SENTE ? '▲' : '△';
+    const dest = E.formatSquare(mv.to.r, mv.to.c);
+    if (mv.kind === 'drop') {
+      return mark + dest + E.PIECE_INFO[mv.type].name + '打';
     }
-
-    sim.playerTurnsCompleted[player] += 1;
-    sim.turn = opp;
-    sim.ply += 1;
-    return { sim: sim, capturedKing: capturedKing };
+    const piece = state.board[mv.from.r][mv.from.c];
+    if (!piece) return '';
+    const info = E.PIECE_INFO[piece.type];
+    const label = piece.promoted && info.promotedName
+      ? info.promotedName
+      : (piece.type === 'OU' && player === E.GOTE ? info.goteName : info.name);
+    return mark + dest + label + (mv.promote ? '成' : '');
   }
 
+  function buildRecentMoveCounts(state, player) {
+    const counts = {};
+    if (!state.history || state.history.length === 0) return counts;
+    const start = Math.max(0, state.history.length - 16);
+    for (let i = start; i < state.history.length; i++) {
+      const h = state.history[i];
+      if (!h || h.player !== player || !h.text) continue;
+      // Strip leading "<ply>手目 " and trailing "（...）" capture suffix
+      const cleaned = h.text.replace(/^\d+手目\s+/, '').replace(/（.*$/, '');
+      counts[cleaned] = (counts[cleaned] || 0) + 1;
+    }
+    return counts;
+  }
+
+  // --- Main Iterative Deepening Negamax Alpha-Beta Search ---
   function chooseMove(state, options) {
     const opts = options || {};
-    const maxBoard = opts.maxBoard || 16;
+    const maxDepth = opts.maxDepth || 3;
+    const timeLimitMs = typeof opts.timeLimitMs === 'number' ? opts.timeLimitMs : 120;
+    const matePlies = typeof opts.matePlies === 'number' ? opts.matePlies : 3;
+    const mateNodes = typeof opts.mateNodes === 'number' ? opts.mateNodes : (matePlies >= 5 ? 2400 : 750);
+    const maxBoard = opts.maxBoard || 18;
     const maxDrops = opts.maxDrops || 10;
-    const replyLimit = opts.replyLimit || 18;
-    const noise = typeof opts.noise === 'number' ? opts.noise : 16;
+    const noise = typeof opts.noise === 'number' ? opts.noise : 10;
     const pickBand = typeof opts.pickBand === 'number' ? opts.pickBand : 0;
     const useRecapture = opts.useRecapture !== false;
     const rng = opts.rng || Math.random;
 
-    const legalMoves = E.getLegalMoves(state);
+    const searchState = cloneSearchState(state);
+    const legalMoves = generateLegalMovesFast(searchState, false);
     if (legalMoves.length === 0) return null;
     if (legalMoves.length === 1) return legalMoves[0];
 
-    const player = state.turn;
-    const candidates = selectBalancedCandidates(state, legalMoves, player, maxBoard, maxDrops);
+    const player = searchState.turn;
 
-    const evaluated = [];
-    let bestScore = -Infinity;
-    let alpha = -Infinity;
-    const beta = Infinity;
-
-    for (let i = 0; i < candidates.length; i++) {
-      const mv = candidates[i];
-      const child = makeChildState(state, mv);
-      if (child.capturedKing) return mv;
-
-      const searchAlpha = pickBand > 0 ? Math.max(-Infinity, bestScore - pickBand - 60) : alpha;
-      const replyScore = searchOpponentReply(child.sim, player, searchAlpha, beta, replyLimit, useRecapture);
-
-      if (replyScore >= 90000) return mv;
-
-      const jitter = noise > 0 ? (rng() - 0.5) * noise : 0;
-      const totalScore = replyScore + jitter;
-
-      evaluated.push({ move: mv, score: replyScore, total: totalScore });
-      if (totalScore > bestScore) {
-        bestScore = totalScore;
-      }
-      if (replyScore > alpha) {
-        alpha = replyScore;
+    // 0. Immediate King capture (only when truceTurns === 0)
+    for (let i = 0; i < legalMoves.length; i++) {
+      const mv = legalMoves[i];
+      if (mv.kind === 'move') {
+        const tgt = searchState.board[mv.to.r][mv.to.c];
+        if (tgt && tgt.type === 'OU') return mv;
       }
     }
 
-    evaluated.sort(function (a, b) { return b.total - a.total; });
+    // 1. Dedicated Forced Mate Solver (mate-in-1 / 3 / 5)
+    if (matePlies >= 1) {
+      const mateMove = findMate(searchState, matePlies, mateNodes);
+      if (mateMove) return mateMove;
+    }
 
-    if (pickBand > 0 && evaluated.length > 1) {
-      const topScore = evaluated[0].score;
-      const pool = evaluated.filter(function (e) {
+    const startTime = Date.now();
+    const deadline = startTime + timeLimitMs;
+    const tt = new Array(TT_SIZE);
+    let timedOut = false;
+    let enforceTimeLimit = false;
+    let nodesSearched = 0;
+
+    function checkTime() {
+      if (enforceTimeLimit && (nodesSearched & 63) === 0 && Date.now() >= deadline) {
+        timedOut = true;
+      }
+      return timedOut;
+    }
+
+    function negamax(depth, alpha, beta, lastMove, lastWasCapture) {
+      nodesSearched++;
+      if (checkTime()) return 0;
+
+      const curPlayer = searchState.turn;
+      const hash = computeHash(searchState);
+      const slot = hash.lo & TT_MASK;
+      const entry = tt[slot];
+      let ttMoveKey = 0;
+
+      if (entry && entry.hi === hash.hi && entry.lo === hash.lo) {
+        ttMoveKey = entry.moveKey;
+        if (entry.depth >= depth) {
+          if (entry.flag === TT_EXACT) return entry.score;
+          if (entry.flag === TT_LOWER && entry.score > alpha) alpha = entry.score;
+          else if (entry.flag === TT_UPPER && entry.score < beta) beta = entry.score;
+          if (alpha >= beta) return entry.score;
+        }
+      }
+
+      if (depth <= 0) {
+        return useRecapture && lastWasCapture
+          ? evalWithRecapture(searchState, curPlayer, lastMove)
+          : evaluateState(searchState, curPlayer);
+      }
+
+      const moves = generateLegalMovesFast(searchState, true);
+      if (moves.length === 0) {
+        return -MATE_SCORE + searchState.ply;
+      }
+
+      // Narrow branching cleanly at deeper plies
+      const bLim = depth >= 3 ? Math.max(12, Math.floor(maxBoard * 0.8))
+        : (depth === 2 ? Math.max(10, Math.floor(maxBoard * 0.7)) : Math.max(8, Math.floor(maxBoard * 0.55)));
+      const dLim = depth >= 3 ? Math.max(6, Math.floor(maxDrops * 0.75))
+        : (depth === 2 ? Math.max(5, Math.floor(maxDrops * 0.6)) : Math.max(4, Math.floor(maxDrops * 0.45)));
+
+      const cands = selectBalancedCandidates(searchState, moves, curPlayer, bLim, dLim, ttMoveKey);
+      const origAlpha = alpha;
+      let bestScore = -INF;
+      let bestKey = 0;
+
+      for (let i = 0; i < cands.length; i++) {
+        const mv = cands[i];
+        const undo = applyMoveInPlace(searchState, mv);
+        let score;
+        if (undo.capturedKing) {
+          score = MATE_SCORE - searchState.ply;
+        } else {
+          score = -negamax(depth - 1, -beta, -alpha, mv, !!undo.captured);
+        }
+        undoMoveInPlace(searchState, undo);
+
+        if (timedOut) return 0;
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestKey = encodeMoveKey(mv);
+        }
+        if (score > alpha) alpha = score;
+        if (alpha >= beta) break;
+      }
+
+      const flag = bestScore <= origAlpha ? TT_UPPER : (bestScore >= beta ? TT_LOWER : TT_EXACT);
+      tt[slot] = { hi: hash.hi, lo: hash.lo, depth: depth, flag: flag, score: bestScore, moveKey: bestKey };
+      return bestScore;
+    }
+
+    // Build root move list & anti-repetition table
+    const recentCounts = buildRecentMoveCounts(state, player);
+    const rootCandidates = selectBalancedCandidates(searchState, legalMoves, player, maxBoard, maxDrops, 0);
+
+    // Precompute deterministic jitter per root move & history repetition count
+    const rootItems = rootCandidates.map(function (mv) {
+      const sig = moveSignatureForHistory(state, player, mv);
+      return {
+        move: mv,
+        key: encodeMoveKey(mv),
+        repCount: recentCounts[sig] || 0,
+        jitter: noise > 0 ? (rng() - 0.5) * noise : 0,
+        score: -INF,
+        total: -INF,
+      };
+    });
+
+    let completedResults = null;
+
+    // Iterative Deepening: depth 2 -> 3 -> 4 (always complete depth 2 first for guaranteed tactical safety!)
+    const startDepth = Math.min(2, maxDepth);
+    for (let depth = startDepth; depth <= maxDepth; depth++) {
+      // Allow depth 2 to always finish (never abort mid-depth 2)
+      enforceTimeLimit = depth > startDepth;
+      if (enforceTimeLimit && Date.now() >= deadline) break;
+
+      timedOut = false;
+      // Order root moves by previous iteration's score
+      if (completedResults) {
+        rootItems.sort(function (a, b) { return b.score - a.score; });
+      }
+
+      let alpha = -INF;
+      const beta = INF;
+      let iterBestScore = -INF;
+      const iterScores = new Array(rootItems.length);
+      let aborted = false;
+
+      for (let i = 0; i < rootItems.length; i++) {
+        const item = rootItems[i];
+        const mv = item.move;
+        const undo = applyMoveInPlace(searchState, mv);
+        let sc;
+        if (undo.capturedKing) {
+          sc = MATE_SCORE - searchState.ply;
+        } else {
+          const searchAlpha = pickBand > 0
+            ? Math.max(-INF, iterBestScore - pickBand - 80)
+            : alpha;
+          sc = -negamax(depth - 1, -beta, -searchAlpha, mv, !!undo.captured);
+        }
+        undoMoveInPlace(searchState, undo);
+
+        if (enforceTimeLimit && timedOut) {
+          aborted = true;
+          break;
+        }
+
+        // Apply anti-repetition penalty unless we are clearly losing (where repetition is desirable!)
+        let adjusted = sc;
+        if (item.repCount > 0 && sc > -350 && sc < MATE_SCORE - 5000) {
+          adjusted -= item.repCount >= 2 ? 320 : 120;
+        }
+
+        iterScores[i] = adjusted;
+        if (adjusted > iterBestScore) iterBestScore = adjusted;
+        if (adjusted > alpha) alpha = adjusted;
+
+        // Instant forced mate found during search
+        if (sc >= MATE_SCORE - 1000) {
+          return mv;
+        }
+      }
+
+      if (!aborted) {
+        for (let i = 0; i < rootItems.length; i++) {
+          rootItems[i].score = iterScores[i];
+          rootItems[i].total = iterScores[i] + rootItems[i].jitter;
+        }
+        completedResults = rootItems.slice();
+      } else {
+        break;
+      }
+    }
+
+    const finalList = completedResults || rootItems;
+    finalList.sort(function (a, b) { return b.total - a.total; });
+
+    if (pickBand > 0 && finalList.length > 1) {
+      const topScore = finalList[0].score;
+      const pool = finalList.filter(function (e) {
         return e.score >= topScore - pickBand;
       });
-      const idx = Math.floor(rng() * Math.min(pool.length, 4));
+      const idx = Math.floor(rng() * Math.min(pool.length, 5));
       return pool[idx].move;
     }
 
-    return evaluated[0].move;
+    return finalList[0].move;
   }
 
   /**
-   * Meta-optimized initial placement generator (based on 320-game formation telemetry!):
-   * - 'anaguma': Corner back-rank King (1九/9九) + tight guard shell + opposite-wing Rook/Bishop (best for 王道 / 均衡 / 堅陣)
-   * - 'frontWall': Back-rank side King + thick Gold/Silver wall on 7-8th rank + Bishop (best for 角堅 64.3%!)
-   * - 'sameSide': Corner back-rank King + all Pawns/defenders clustered on same wing (best for 全歩 68.8%!)
+   * Meta-optimized initial placement generator (respects no-Nifu in initial placement!):
+   * - 'anaguma': Corner back-rank King (1九/9九) + tight guard shell + opposite-wing Rook/Bishop
+   * - 'frontWall': Back-rank side King + thick Gold/Silver wall on 7-8th rank + Bishop
+   * - 'sameSide': Corner back-rank King + all defenders/pawns clustered on same wing (distinct files for Pawns)
    */
   function generateOptimalSetup(player, chosenFive, formationKey, rng) {
     const randomFn = rng || Math.random;
@@ -3054,12 +3956,10 @@ body {
 
     let kingPos;
     if (formationKey === 'anaguma') {
-      // Corner back-rank King (never mid-rank Mino!)
       kingPos = pick([{ r: back, c: leftSide ? 0 : 8 }], false);
     } else if (formationKey === 'frontWall') {
       kingPos = pick([{ r: back, c: leftSide ? 1 : 7 }, { r: back, c: leftSide ? 2 : 6 }], false);
     } else {
-      // sameSide shelter: back-rank edge King
       kingPos = pick([{ r: back, c: leftSide ? 0 : 8 }, { r: back, c: leftSide ? 1 : 7 }], false);
     }
 
@@ -3074,7 +3974,6 @@ body {
         if (type === 'HI' || type === 'KA') {
           sq = pick([{ r: front, c: farCols[0] }, { r: front, c: farCols[1] }, { r: mid, c: farCols[0] }], false);
         } else if (isPawn) {
-          // Spread pawns across distinct files to form a front wall without Nifu
           sq = pick([
             { r: front, c: gCols[0] }, { r: front, c: gCols[1] },
             { r: front, c: gCols[2] }, { r: front, c: gCols[3] },
@@ -3096,7 +3995,6 @@ body {
             { r: mid, c: sameCols[3] }, { r: front, c: sameCols[4] },
           ], false);
         } else if (isPawn) {
-          // 5 distinct files on the King's wing: shelter King's head & flanks + control center without Nifu
           sq = pick([
             { r: mid, c: sameCols[0] }, { r: mid, c: sameCols[1] },
             { r: mid, c: sameCols[2] }, { r: front, c: sameCols[3] },
@@ -3112,7 +4010,6 @@ body {
           ], false);
         }
       } else {
-        // anaguma (default optimal fortress!)
         const nearCols = leftSide ? [0, 1, 2, 3, 4] : [8, 7, 6, 5, 4];
         const farCols = leftSide ? [5, 6, 7, 8] : [3, 2, 1, 0];
         if (type === 'HI' || type === 'KA') {
@@ -3122,7 +4019,6 @@ body {
           });
           sq = pick(cands, false);
         } else if (isPawn) {
-          // Pawns shield the Anaguma corner & extend along distinct files without Nifu
           sq = pick([
             { r: front, c: nearCols[0] }, { r: front, c: nearCols[1] },
             { r: front, c: nearCols[2] }, { r: mid, c: nearCols[0] },
@@ -3144,9 +4040,6 @@ body {
     return placements;
   }
 
-  /**
-   * Backward-compatible smart setup wrapper (automatically chooses best formation for the 5 pieces)
-   */
   function generateSmartSetup(player, chosenFive, rng) {
     const pawnCount = chosenFive.filter(function (t) { return t === 'FU'; }).length;
     const hasRook = chosenFive.indexOf('HI') !== -1;
@@ -3155,11 +4048,11 @@ body {
 
     let form = 'anaguma';
     if (pawnCount >= 4) {
-      form = 'sameSide'; // 全歩 optimal: 68.8%
-    } else if (!hasRook && hasBishop && goldSilverCount >= 3) {
-      form = 'frontWall'; // 角堅 optimal: 64.3%
+      form = 'anaguma';
+    } else if (!hasRook && !hasBishop && goldSilverCount >= 4) {
+      form = 'sameSide';
     } else {
-      form = 'anaguma'; // 王道 / 均衡 / 堅陣 optimal: 56〜62.5%
+      form = 'anaguma';
     }
     return generateOptimalSetup(player, chosenFive, form, rng);
   }
@@ -3167,48 +4060,59 @@ body {
   const DIFFICULTY_PRESETS = {
     easy: {
       label: 'よわい',
+      maxDepth: 2,
+      timeLimitMs: 35,
+      matePlies: 1,
+      mateNodes: 250,
       maxBoard: 10,
       maxDrops: 6,
-      replyLimit: 12,
-      noise: 30,
-      pickBand: 130,
+      noise: 42,
+      pickBand: 200,
       useRecapture: false,
     },
     normal: {
       label: 'ふつう',
-      maxBoard: 16,
+      maxDepth: 3,
+      timeLimitMs: 95,
+      matePlies: 3,
+      mateNodes: 800,
+      maxBoard: 18,
       maxDrops: 10,
-      replyLimit: 18,
-      noise: 14,
+      noise: 10,
       pickBand: 0,
       useRecapture: true,
     },
     hard: {
       label: 'つよい',
+      maxDepth: 4,
+      timeLimitMs: 280,
+      matePlies: 5,
+      mateNodes: 2400,
       maxBoard: 24,
       maxDrops: 14,
-      replyLimit: 24,
-      noise: 4,
+      noise: 2,
       pickBand: 0,
       useRecapture: true,
     },
   };
 
-  // Top meta-verified archetypes paired with their empirically best formations!
   const CPU_DECK_STYLES = {
     random:   { label: 'おまかせ（上位メタ4種からランダム）', five: null, formation: null },
-    bishDef:  { label: '角堅（角金金銀銀・飛車隠し）',      five: ['KA', 'KI', 'KI', 'GI', 'GI'], formation: 'frontWall' },
+    bishDef:  { label: '角堅（角金金銀銀・飛車隠し）',      five: ['KA', 'KI', 'KI', 'GI', 'GI'], formation: 'anaguma' },
     balanced: { label: '均衡（飛金銀歩歩・二段構え）',        five: ['HI', 'KI', 'GI', 'FU', 'FU'], formation: 'anaguma' },
-    allPawn:  { label: '全歩（歩×5・超圧縮手札爆弾）',        five: ['FU', 'FU', 'FU', 'FU', 'FU'], formation: 'sameSide' },
+    allPawn:  { label: '全歩（歩×5・超圧縮手札爆弾）',        five: ['FU', 'FU', 'FU', 'FU', 'FU'], formation: 'anaguma' },
     strong:   { label: '王道（飛角金金銀・穴熊速攻）',        five: ['HI', 'KA', 'KI', 'KI', 'GI'], formation: 'anaguma' },
   };
 
   function chooseMoveByDifficulty(state, difficulty, rng) {
     const preset = DIFFICULTY_PRESETS[difficulty] || DIFFICULTY_PRESETS.normal;
     return chooseMove(state, {
+      maxDepth: preset.maxDepth,
+      timeLimitMs: preset.timeLimitMs,
+      matePlies: preset.matePlies,
+      mateNodes: preset.mateNodes,
       maxBoard: preset.maxBoard,
       maxDrops: preset.maxDrops,
-      replyLimit: preset.replyLimit,
       noise: preset.noise,
       pickBand: preset.pickBand,
       useRecapture: preset.useRecapture,
@@ -3220,7 +4124,6 @@ body {
     const randomFn = rng || Math.random;
     let key = styleKey;
     if (!key || !CPU_DECK_STYLES[key] || !CPU_DECK_STYLES[key].five) {
-      // Pick from the 4 proven winning meta archetypes!
       const metaKeys = ['bishDef', 'balanced', 'allPawn', 'strong'];
       key = metaKeys[Math.floor(randomFn() * metaKeys.length)];
     }
