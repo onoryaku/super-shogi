@@ -1189,11 +1189,13 @@ body {
         <div class="setting-field">
           <label for="select-cpu-style">CPUの初期デッキ</label>
           <select id="select-cpu-style">
-            <option value="random" selected>おまかせ（上位メタ4種）</option>
-            <option value="bishDef">角堅（角金金銀銀・飛車隠し）</option>
-            <option value="balanced">均衡（飛金銀歩歩・二段構え）</option>
-            <option value="allPawn">全歩（歩×5・超圧縮）</option>
-            <option value="strong">王道（飛角金金銀・穴熊）</option>
+            <option value="random" selected>おまかせ（最新メタ上位5種）</option>
+            <option value="defense">飛堅（飛金金銀銀・最強端穴熊）</option>
+            <option value="bishDef">角堅（角金金銀銀・飛堅キラー）</option>
+            <option value="strong">王道（飛角金金銀・片側飛角速攻）</option>
+            <option value="goldWall">金銀城（金金銀銀歩・大駒両隠し）</option>
+            <option value="pawnShield">歩銀圧縮（金銀歩×3・圧縮カウンター）</option>
+            <option value="allPawn">全歩（歩×5・ロマン超圧縮）</option>
           </select>
         </div>
       </div>
@@ -1253,11 +1255,13 @@ body {
           <span id="setup-select-count">0 / 5 枚</span>
         </div>
         <div class="preset-row">
-          <button class="btn btn-sm" data-preset="bishDef">角堅</button>
-          <button class="btn btn-sm" data-preset="balanced">均衡</button>
-          <button class="btn btn-sm" data-preset="allPawn">全歩</button>
-          <button class="btn btn-sm" data-preset="strong">王道</button>
-          <button class="btn btn-sm" data-preset="random5">ランダム5枚</button>
+          <button class="btn btn-sm" data-preset="defense" title="飛・金・金・銀・銀（Tier S 1位・最強端穴熊）">飛堅</button>
+          <button class="btn btn-sm" data-preset="bishDef" title="角・金・金・銀・銀（Tier S 2位・飛堅キラー）">角堅</button>
+          <button class="btn btn-sm" data-preset="strong" title="飛・角・金・金・銀（Tier S 3位・片側飛角速攻）">王道</button>
+          <button class="btn btn-sm" data-preset="goldWall" title="金・金・銀・銀・歩（Tier A・大駒両隠し）">金銀城</button>
+          <button class="btn btn-sm" data-preset="pawnShield" title="金・銀・歩×3（Tier A・圧縮カウンター）">歩銀圧縮</button>
+          <button class="btn btn-sm" data-preset="allPawn" title="歩×5（ロマン超圧縮）">全歩</button>
+          <button class="btn btn-sm" data-preset="random5" title="ランダムに5枚を選択">ランダム5枚</button>
         </div>
         <div id="setup-pool-grid" class="pool-grid"></div>
 
@@ -3423,7 +3427,8 @@ body {
       }
     }
 
-    // 2. Hand material — Archetype-Aware Truce Economy
+    // 2. Hand material — Archetype-Aware Truce Economy (reflecting 828-game v4 telemetry)
+    // Solid 3+ guard fortresses (飛堅/角堅/金銀城) hoard drawn pieces for post-opening enemy drops!
     for (let i = 0; i < E.PIECE_ORDER.length; i++) {
       const t = E.PIECE_ORDER[i];
       const base = BASE_VALUE[t];
@@ -3431,12 +3436,16 @@ body {
       let myMult = HAND_MULTIPLIER;
       let oppMult = HAND_MULTIPLIER;
       if (inTruce) {
-        if (myGuards >= 2) {
+        if (myGuards >= 3) {
+          myMult = 1.24; // Ultra-solid fortress: hoard hand aggressively for Turn-6 drops
+        } else if (myGuards >= 2) {
           myMult = 1.18;
         } else if (t === 'KI' || t === 'GI') {
-          myMult = 0.96;
+          myMult = 0.96; // Thin shelter (歩銀圧縮/全歩): deploy drawn Gold/Silver into castle
         }
-        if (oppGuards >= 2) {
+        if (oppGuards >= 3) {
+          oppMult = 1.24;
+        } else if (oppGuards >= 2) {
           oppMult = 1.18;
         } else if (t === 'KI' || t === 'GI') {
           oppMult = 0.96;
@@ -4040,7 +4049,76 @@ body {
     return placements;
   }
 
+  /**
+   * Concrete textbook setups verified across 828 AI v4 games (see docs/TIER_S_GUIDE.md).
+   * Coordinates are given in Sente right-side perspective (file 9..1 -> col 0..8, rank 1..9 -> row 0..8),
+   * then randomly mirrored left/right (50%) and rotated 180deg for Gote so every match stays unpredictable!
+   */
+  const TEXTBOOK_SETUPS = {
+    // 飛堅 (HI, KI, KI, GI, GI): 端穴熊＋逆翼飛車 (83.3% win rate)
+    defense: [
+      { t: 'OU', f: 1, rk: 9 }, { t: 'KI', f: 2, rk: 9 }, { t: 'KI', f: 2, rk: 8 },
+      { t: 'GI', f: 1, rk: 8 }, { t: 'GI', f: 2, rk: 7 }, { t: 'HI', f: 8, rk: 7 },
+    ],
+    // 角堅 (KA, KI, KI, GI, GI): 端穴熊＋遠見角 (80.0% vs 飛堅)
+    bishDef: [
+      { t: 'OU', f: 1, rk: 9 }, { t: 'KI', f: 2, rk: 9 }, { t: 'KI', f: 2, rk: 8 },
+      { t: 'GI', f: 1, rk: 8 }, { t: 'GI', f: 2, rk: 7 }, { t: 'KA', f: 8, rk: 7 },
+    ],
+    // 王道 (HI, KA, KI, KI, GI): 片側集中・飛角連動 (58.3% top among 王道 setups)
+    strong: [
+      { t: 'OU', f: 1, rk: 9 }, { t: 'KI', f: 2, rk: 9 }, { t: 'KI', f: 2, rk: 8 },
+      { t: 'GI', f: 1, rk: 8 }, { t: 'HI', f: 4, rk: 7 }, { t: 'KA', f: 5, rk: 7 },
+    ],
+    // 金銀城 (KI, KI, GI, GI, FU): 浮き美濃・鉄壁城 (71.4% in AI v4 formation test)
+    goldWall: [
+      { t: 'OU', f: 2, rk: 8 }, { t: 'KI', f: 3, rk: 9 }, { t: 'KI', f: 3, rk: 8 },
+      { t: 'GI', f: 1, rk: 8 }, { t: 'GI', f: 2, rk: 7 }, { t: 'FU', f: 7, rk: 7 },
+    ],
+    // 歩銀圧縮 (KI, GI, FU, FU, FU): 端玉＋歩3壁シェルター (no-Nifu distinct files)
+    pawnShield: [
+      { t: 'OU', f: 1, rk: 9 }, { t: 'KI', f: 2, rk: 9 }, { t: 'GI', f: 1, rk: 8 },
+      { t: 'FU', f: 2, rk: 7 }, { t: 'FU', f: 3, rk: 7 }, { t: 'FU', f: 4, rk: 7 },
+    ],
+  };
+
+  function buildTextbookSetup(player, key, rng) {
+    const specs = TEXTBOOK_SETUPS[key];
+    if (!specs) return null;
+    const randomFn = rng || Math.random;
+    const mirrorLeft = randomFn() < 0.5;
+    return specs.map(function (item) {
+      let r = item.rk - 1;
+      let c = 9 - item.f;
+      if (mirrorLeft) c = 8 - c;
+      if (player === E.GOTE) {
+        r = 8 - r;
+        c = 8 - c;
+      }
+      return { type: item.t, r: r, c: c };
+    });
+  }
+
+  function detectTextbookKey(chosenFive) {
+    if (!Array.isArray(chosenFive) || chosenFive.length !== 5) return null;
+    const counts = { HI: 0, KA: 0, KI: 0, GI: 0, KE: 0, KY: 0, FU: 0 };
+    for (let i = 0; i < chosenFive.length; i++) {
+      counts[chosenFive[i]] = (counts[chosenFive[i]] || 0) + 1;
+    }
+    if (counts.HI === 1 && counts.KI === 2 && counts.GI === 2) return 'defense';
+    if (counts.KA === 1 && counts.KI === 2 && counts.GI === 2) return 'bishDef';
+    if (counts.HI === 1 && counts.KA === 1 && counts.KI === 2 && counts.GI === 1) return 'strong';
+    if (counts.KI === 2 && counts.GI === 2 && counts.FU === 1) return 'goldWall';
+    if (counts.KI === 1 && counts.GI === 1 && counts.FU === 3) return 'pawnShield';
+    return null;
+  }
+
   function generateSmartSetup(player, chosenFive, rng) {
+    const tbKey = detectTextbookKey(chosenFive);
+    if (tbKey) {
+      return buildTextbookSetup(player, tbKey, rng);
+    }
+
     const pawnCount = chosenFive.filter(function (t) { return t === 'FU'; }).length;
     const hasRook = chosenFive.indexOf('HI') !== -1;
     const hasBishop = chosenFive.indexOf('KA') !== -1;
@@ -4048,7 +4126,9 @@ body {
 
     let form = 'anaguma';
     if (pawnCount >= 4) {
-      form = 'anaguma';
+      form = 'sameSide';
+    } else if (hasRook && hasBishop && goldSilverCount >= 3) {
+      form = 'sameSide';
     } else if (!hasRook && !hasBishop && goldSilverCount >= 4) {
       form = 'sameSide';
     } else {
@@ -4096,12 +4176,16 @@ body {
     },
   };
 
+  // Top meta-verified archetypes from 828 AI v4 games (Tier S 3 + Tier A 2 + legacy styles)
   const CPU_DECK_STYLES = {
-    random:   { label: 'おまかせ（上位メタ4種からランダム）', five: null, formation: null },
-    bishDef:  { label: '角堅（角金金銀銀・飛車隠し）',      five: ['KA', 'KI', 'KI', 'GI', 'GI'], formation: 'anaguma' },
-    balanced: { label: '均衡（飛金銀歩歩・二段構え）',        five: ['HI', 'KI', 'GI', 'FU', 'FU'], formation: 'anaguma' },
-    allPawn:  { label: '全歩（歩×5・超圧縮手札爆弾）',        five: ['FU', 'FU', 'FU', 'FU', 'FU'], formation: 'anaguma' },
-    strong:   { label: '王道（飛角金金銀・穴熊速攻）',        five: ['HI', 'KA', 'KI', 'KI', 'GI'], formation: 'anaguma' },
+    random:     { label: 'おまかせ（最新メタ上位5種）',            five: null, formation: null, textbook: null },
+    defense:    { label: '飛堅（飛金金銀銀・最強端穴熊）',          five: ['HI', 'KI', 'KI', 'GI', 'GI'], formation: 'anaguma',  textbook: 'defense' },
+    bishDef:    { label: '角堅（角金金銀銀・飛堅キラー）',          five: ['KA', 'KI', 'KI', 'GI', 'GI'], formation: 'anaguma',  textbook: 'bishDef' },
+    strong:     { label: '王道（飛角金金銀・片側飛角速攻）',        five: ['HI', 'KA', 'KI', 'KI', 'GI'], formation: 'sameSide', textbook: 'strong' },
+    goldWall:   { label: '金銀城（金金銀銀歩・大駒両隠し）',        five: ['KI', 'KI', 'GI', 'GI', 'FU'], formation: 'sameSide', textbook: 'goldWall' },
+    pawnShield: { label: '歩銀圧縮（金銀歩×3・圧縮カウンター）',    five: ['KI', 'GI', 'FU', 'FU', 'FU'], formation: 'sameSide', textbook: 'pawnShield' },
+    balanced:   { label: '均衡（飛金銀歩歩・二段構え）',            five: ['HI', 'KI', 'GI', 'FU', 'FU'], formation: 'anaguma',  textbook: null },
+    allPawn:    { label: '全歩（歩×5・ロマン超圧縮）',              five: ['FU', 'FU', 'FU', 'FU', 'FU'], formation: 'sameSide', textbook: null },
   };
 
   function chooseMoveByDifficulty(state, difficulty, rng) {
@@ -4124,10 +4208,14 @@ body {
     const randomFn = rng || Math.random;
     let key = styleKey;
     if (!key || !CPU_DECK_STYLES[key] || !CPU_DECK_STYLES[key].five) {
-      const metaKeys = ['bishDef', 'balanced', 'allPawn', 'strong'];
+      // Pick from the 5 top AI v4 meta archetypes (Tier S 3 + Tier A 2)!
+      const metaKeys = ['defense', 'bishDef', 'strong', 'goldWall', 'pawnShield'];
       key = metaKeys[Math.floor(randomFn() * metaKeys.length)];
     }
     const style = CPU_DECK_STYLES[key];
+    if (style.textbook) {
+      return buildTextbookSetup(player, style.textbook, randomFn);
+    }
     return generateOptimalSetup(player, style.five.slice(), style.formation, randomFn);
   }
 
@@ -4315,7 +4403,11 @@ body {
 
   function applyPreset(presetName) {
     setupSelectedCounts = createZeroPool();
-    if (presetName === 'strong') {
+    if (presetName === 'defense') {
+      setupSelectedCounts.HI = 1;
+      setupSelectedCounts.KI = 2;
+      setupSelectedCounts.GI = 2;
+    } else if (presetName === 'strong') {
       setupSelectedCounts.HI = 1;
       setupSelectedCounts.KA = 1;
       setupSelectedCounts.KI = 2;
@@ -4324,6 +4416,14 @@ body {
       setupSelectedCounts.KA = 1;
       setupSelectedCounts.KI = 2;
       setupSelectedCounts.GI = 2;
+    } else if (presetName === 'goldWall') {
+      setupSelectedCounts.KI = 2;
+      setupSelectedCounts.GI = 2;
+      setupSelectedCounts.FU = 1;
+    } else if (presetName === 'pawnShield') {
+      setupSelectedCounts.KI = 1;
+      setupSelectedCounts.GI = 1;
+      setupSelectedCounts.FU = 3;
     } else if (presetName === 'balanced') {
       setupSelectedCounts.HI = 1;
       setupSelectedCounts.KI = 1;
@@ -4351,7 +4451,7 @@ body {
   function smartPlaceCurrentSetup() {
     const five = getSelectedFiveList();
     if (five.length !== 5) {
-      applyPreset('bishDef');
+      applyPreset('defense');
     }
     const finalFive = getSelectedFiveList();
     const placedList = AI.generateSmartSetup(setupPlayer, finalFive);
