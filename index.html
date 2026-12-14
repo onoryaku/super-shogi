@@ -2668,6 +2668,7 @@ body {
         </div>
 
         <div class="board-controls">
+          <button id="btn-show-result" class="btn btn-sm btn-primary hidden">🏆 結果・シェア</button>
           <button id="btn-undo" class="btn btn-sm" disabled>↩ 待った</button>
           <button id="btn-flip" class="btn btn-sm">⇅ 盤面反転</button>
           <button id="btn-resign" class="btn btn-sm btn-danger">投了</button>
@@ -3050,7 +3051,14 @@ body {
     };
 
     // Note: Turn 1 (Sente's 1st move) has NO draw by rule.
-    // Check if truceTurns === 0 and already immediate mate (rare)
+    // Check if truceTurns === 0 and Sente already has zero legal moves (immediate checkmate at start)
+    if (truceTurns === 0) {
+      const openingLegal = getLegalMoves(state);
+      if (openingLegal.length === 0) {
+        state.winner = GOTE;
+        state.winReason = isInCheck(state, SENTE) ? '初期配置時点で詰み' : '合法手なし';
+      }
+    }
     return state;
   }
 
@@ -3396,27 +3404,23 @@ body {
             continue;
           }
 
-          // 打ち歩詰めチェック (Uchifuzume): only relevant when opponent is not in truce
-          if (!skipUchifuzume && type === 'FU' && !oppInTruceNext && isKingAttackedOnBoard(simBoard, opp)) {
-            // Check if opponent has ANY legal response on simBoard (using their current hand)
-            // Note: in Deck Shogi, opponent also draws 1 random piece at the start of their turn!
-            // If their deck is empty, or if even without drawing they have no response?
-            // Wait: standard Shogi uchifuzume checks immediate checkmate with current board & hand.
-            // If opponent's deck has pieces, they might draw a saving piece (e.g. a piece to interpose?
-            // No — a pawn drop is always ADJACENT to the King, so you can NEVER interpose a dropped piece
-            // against a pawn check! The only legal replies to a pawn drop check are:
-            // (a) move the King, or (b) capture the dropped pawn with an existing board piece.
-            // Neither (a) nor (b) can EVER be helped by drawing a new piece to hand!
-            // That's a classic Shogi theorem: a dropped piece can never stop a pawn check!)
-            const simState = cloneState(state);
-            simState.board = simBoard;
-            simState.hands[player][type] -= 1;
-            simState.playerTurnsCompleted[player] += 1;
-            simState.turn = opp;
-            simState.ply += 1;
-            const oppReplies = getLegalMoves(simState, true);
-            if (oppReplies.length === 0) {
-              continue; // 打ち歩詰め禁止!
+          // 打ち歩詰めチェック (Uchifuzume): only when the dropped pawn ITSELF checks oppKing
+          if (!skipUchifuzume && type === 'FU' && !oppInTruceNext) {
+            const oppKing = findKing(simBoard, opp);
+            const pawnAtkR = player === SENTE ? r - 1 : r + 1;
+            if (oppKing && pawnAtkR === oppKing.r && c === oppKing.c) {
+              // Standard Shogi theorem: a dropped pawn check is adjacent to the King,
+              // so a drawn piece in hand can never interpose against it.
+              const simState = cloneState(state);
+              simState.board = simBoard;
+              simState.hands[player][type] -= 1;
+              simState.playerTurnsCompleted[player] += 1;
+              simState.turn = opp;
+              simState.ply += 1;
+              const oppReplies = getLegalMoves(simState, true);
+              if (oppReplies.length === 0) {
+                continue; // 打ち歩詰め禁止!
+              }
             }
           }
 
@@ -3764,11 +3768,18 @@ body {
       handHi[i] = next32();
       handLo[i] = next32();
     }
+    // deck[owner(2)][type(8)][count(19)] -> hi, lo
+    const deckHi = new Uint32Array(2 * 8 * 19);
+    const deckLo = new Uint32Array(2 * 8 * 19);
+    for (let i = 0; i < deckHi.length; i++) {
+      deckHi[i] = next32();
+      deckLo[i] = next32();
+    }
     const turnHi = next32();
     const turnLo = next32();
     const truceHi = [next32(), next32(), next32(), next32()];
     const truceLo = [next32(), next32(), next32(), next32()];
-    return { pieceHi, pieceLo, handHi, handLo, turnHi, turnLo, truceHi, truceLo };
+    return { pieceHi, pieceLo, handHi, handLo, deckHi, deckLo, turnHi, turnLo, truceHi, truceLo };
   })();
 
   function computeHash(state) {
@@ -3797,6 +3808,22 @@ body {
           const idx = (oi * 8 + TYPE_INDEX[t]) * 19 + cnt;
           hi = (hi ^ ZOBRIST.handHi[idx]) >>> 0;
           lo = (lo ^ ZOBRIST.handLo[idx]) >>> 0;
+        }
+      }
+      const deck = oi === 0 ? state.decks.S : state.decks.G;
+      if (deck.length > 0) {
+        const dCounts = [0, 0, 0, 0, 0, 0, 0, 0];
+        for (let i = 0; i < deck.length; i++) {
+          const ti = TYPE_INDEX[deck[i]];
+          if (ti !== undefined) dCounts[ti]++;
+        }
+        for (let ti = 1; ti < 8; ti++) {
+          const cnt = Math.min(dCounts[ti], 18);
+          if (cnt > 0) {
+            const idx = (oi * 8 + ti) * 19 + cnt;
+            hi = (hi ^ ZOBRIST.deckHi[idx]) >>> 0;
+            lo = (lo ^ ZOBRIST.deckLo[idx]) >>> 0;
+          }
         }
       }
     }
@@ -5168,7 +5195,7 @@ body {
           : evaluateState(searchState, curPlayer);
       }
 
-      const moves = generateLegalMovesFast(searchState, true);
+      const moves = generateLegalMovesFast(searchState, false);
       if (moves.length === 0) {
         return -MATE_SCORE + searchState.ply;
       }
@@ -5299,7 +5326,10 @@ body {
     finalList.sort(function (a, b) { return b.total - a.total; });
 
     if (pickBand > 0 && finalList.length > 1) {
-      const topScore = finalList[0].score;
+      let topScore = -INF;
+      for (let i = 0; i < finalList.length; i++) {
+        if (finalList[i].score > topScore) topScore = finalList[i].score;
+      }
       const pool = finalList.filter(function (e) {
         return e.score >= topScore - pickBand;
       });
@@ -5822,6 +5852,7 @@ body {
   let setupSelectedCounts = createZeroPool();
   let setupTrayItems = [];
   let selectedTrayId = null;
+  let trayUidSeq = 1;
 
   // Match state & animation guards
   let currentScreen = 'title';
@@ -5836,6 +5867,9 @@ body {
   let lastAnimatedPly = -1;
   let drawToastTimer = null;
   let cutinTimer = null;
+  let confettiTimer = null;
+  let shareToastTimer = null;
+  let fxTimers = [];
   let matchDeckLabels = { S: '', G: '' };
   let lastMatchRecorded = false;
 
@@ -5874,6 +5908,54 @@ body {
       cpuTimerId = null;
     }
     cpuThinking = false;
+  }
+
+  function scheduleFxTimer(fn, delayMs) {
+    const id = setTimeout(function () {
+      const idx = fxTimers.indexOf(id);
+      if (idx !== -1) fxTimers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    fxTimers.push(id);
+    return id;
+  }
+
+  function cancelFxTimers() {
+    while (fxTimers.length > 0) {
+      clearTimeout(fxTimers.pop());
+    }
+  }
+
+  function hideCutIn() {
+    if (cutinTimer) {
+      clearTimeout(cutinTimer);
+      cutinTimer = null;
+    }
+    const overlay = document.getElementById('cutin-overlay');
+    if (overlay) overlay.classList.add('hidden');
+  }
+
+  function clearConfetti() {
+    if (confettiTimer) {
+      clearTimeout(confettiTimer);
+      confettiTimer = null;
+    }
+    const layer = document.getElementById('confetti-layer');
+    if (layer) layer.innerHTML = '';
+  }
+
+  function closeMatchModals() {
+    closePromotionModal();
+    const deckModal = document.getElementById('modal-deck');
+    if (deckModal) deckModal.classList.add('hidden');
+    const gameOverModal = document.getElementById('modal-gameover');
+    if (gameOverModal) gameOverModal.classList.add('hidden');
+  }
+
+  function parseTruceInput() {
+    const raw = parseInt(inputTruceTurns.value, 10);
+    if (Number.isNaN(raw)) return 5;
+    return Math.max(0, Math.min(10, raw));
   }
 
   function detectDeckNameFromPlacements(placements) {
@@ -5921,7 +6003,7 @@ body {
       allPawn: '全歩',
     };
     const styleText = styleMap[selectCpuStyle.value] || 'おまかせ';
-    const truceVal = Math.max(0, Math.min(10, parseInt(inputTruceTurns.value, 10) || 0));
+    const truceVal = parseTruceInput();
     settingsSummaryText.textContent = sideText + ' / CPU:' + styleText + ' / 準備' + truceVal + '手';
 
     // Sync segmented difficulty buttons
@@ -5950,7 +6032,7 @@ body {
   }
 
   function readTitleSettings() {
-    truceTurnsSetting = Math.max(0, Math.min(10, parseInt(inputTruceTurns.value, 10) || 0));
+    truceTurnsSetting = parseTruceInput();
     inputTruceTurns.value = truceTurnsSetting;
     cpuDifficulty = selectCpuDifficulty.value || 'normal';
     cpuDeckStyle = selectCpuStyle.value || 'random';
@@ -5980,7 +6062,11 @@ body {
     currentScreen = name;
     if (name !== 'match') {
       cancelCpuTimer();
+      cancelFxTimers();
       hideDrawToast();
+      hideCutIn();
+      clearConfetti();
+      closeMatchModals();
     }
     Object.keys(screens).forEach(function (k) {
       screens[k].classList.toggle('hidden', k !== name);
@@ -6046,8 +6132,8 @@ body {
   }
 
   function launchConfetti() {
+    clearConfetti();
     const layer = document.getElementById('confetti-layer');
-    layer.innerHTML = '';
     const colors = ['#f6cf7c', '#dca648', '#ff6b6b', '#52d195', '#fff4d1', '#e8a43b'];
     for (let i = 0; i < 42; i++) {
       const piece = document.createElement('div');
@@ -6060,8 +6146,9 @@ body {
       piece.style.height = (11 + Math.random() * 8) + 'px';
       layer.appendChild(piece);
     }
-    setTimeout(function () {
+    confettiTimer = setTimeout(function () {
       layer.innerHTML = '';
+      confettiTimer = null;
     }, 4400);
   }
 
@@ -6080,7 +6167,6 @@ body {
     const desiredTypes = ['OU'].concat(getSelectedFiveList());
     const remainingPool = setupTrayItems.slice();
     const nextTray = [];
-    let uidCounter = 1;
 
     desiredTypes.forEach(function (type) {
       const existingIdx = remainingPool.findIndex(function (item) {
@@ -6090,7 +6176,7 @@ body {
         nextTray.push(remainingPool.splice(existingIdx, 1)[0]);
       } else {
         nextTray.push({
-          id: type + '_' + Date.now() + '_' + (uidCounter++),
+          id: type + '_' + (trayUidSeq++),
           type: type,
           placed: null,
         });
@@ -6344,6 +6430,9 @@ body {
 
     const btnConfirm = document.getElementById('btn-setup-confirm');
     btnConfirm.disabled = !(selectedFive.length === 5 && placedCount === 6);
+    btnConfirm.textContent = (gameMode === 'local' && isSente)
+      ? '配置を確定して後手へ'
+      : 'この配置で開戦！';
 
     // Setup Board
     renderCoords(
@@ -6438,6 +6527,10 @@ body {
   }
 
   function confirmCurrentSetup() {
+    if (setupTrayItems.some(function (it) { return !it.placed; })) {
+      alert('王将1枚と選んだ5枚の計6枚をすべて盤面に配置してください。');
+      return;
+    }
     const placements = setupTrayItems.map(function (it) {
       return { type: it.type, r: it.placed.r, c: it.placed.c };
     });
@@ -6474,6 +6567,11 @@ body {
   // --- Match Flow ---
   function startMatch() {
     cancelCpuTimer();
+    cancelFxTimers();
+    hideDrawToast();
+    hideCutIn();
+    clearConfetti();
+    closeMatchModals();
     gameState = E.createGame(sentePlacements, gotePlacements, {
       truceTurns: truceTurnsSetting,
     });
@@ -6493,6 +6591,16 @@ body {
 
     SoundFX.play('open');
     showCutIn('MATCH START', '対局開始 ― 陣形公開', '');
+    if (gameState.winner) {
+      const humanWon = gameMode === 'cpu' ? gameState.winner === humanPlayer : true;
+      scheduleFxTimer(function () {
+        if (currentScreen !== 'match' || !gameState || !gameState.winner) return;
+        SoundFX.play(humanWon ? 'win' : 'lose');
+        if (humanWon) launchConfetti();
+        showGameOverModal();
+      }, 900);
+      return;
+    }
     scheduleCpuIfNeeded();
   }
 
@@ -6514,8 +6622,18 @@ body {
         renderMatch();
         return;
       }
-      const mv = AI.chooseMoveByDifficulty(gameState, cpuDifficulty);
-      cpuThinking = false;
+      let mv = null;
+      try {
+        mv = AI.chooseMoveByDifficulty(gameState, cpuDifficulty);
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.error) {
+          console.error('CPU move calculation failed:', err);
+        }
+        const fallbackMoves = E.getLegalMoves(gameState);
+        mv = fallbackMoves.length > 0 ? fallbackMoves[0] : null;
+      } finally {
+        cpuThinking = false;
+      }
       if (!mv) {
         renderMatch();
         return;
@@ -6532,9 +6650,13 @@ body {
     clearSelection();
 
     const isFullBattleJustStarted =
-      gameState.truceTurns > 0 && gameState.ply === gameState.truceTurns * 2 + 1;
+      !gameState.winner && gameState.truceTurns > 0 && gameState.ply === gameState.truceTurns * 2 + 1;
     const isNowInCheck = !gameState.winner && E.isInCheck(gameState, gameState.turn);
-    const drewPiece = gameState.lastDraw && gameState.lastDraw.ply === gameState.ply && gameState.lastDraw.type;
+    const drawSnapshot = (gameState.lastDraw && gameState.lastDraw.ply === gameState.ply && gameState.lastDraw.type)
+      ? { player: gameState.lastDraw.player, type: gameState.lastDraw.type }
+      : null;
+
+    cancelFxTimers();
 
     // Sound effects choreography
     if (move.promote) {
@@ -6551,7 +6673,8 @@ body {
 
     if (gameState.winner) {
       const humanWon = gameMode === 'cpu' ? gameState.winner === humanPlayer : true;
-      setTimeout(function () {
+      scheduleFxTimer(function () {
+        if (currentScreen !== 'match' || !gameState || !gameState.winner) return;
         SoundFX.play(humanWon ? 'win' : 'lose');
         if (humanWon) launchConfetti();
         showGameOverModal();
@@ -6560,23 +6683,26 @@ body {
     }
 
     if (isFullBattleJustStarted) {
-      setTimeout(function () {
+      scheduleFxTimer(function () {
+        if (currentScreen !== 'match' || !gameState || gameState.winner) return;
         SoundFX.play('open');
         showCutIn('FULL BATTLE', '全面開戦！', 'open');
       }, 150);
     } else if (isNowInCheck) {
-      setTimeout(function () {
+      scheduleFxTimer(function () {
+        if (currentScreen !== 'match' || !gameState || gameState.winner) return;
         SoundFX.play('check');
         showCutIn('CHECK', '王手！', 'check');
       }, 120);
     }
 
-    if (drewPiece) {
-      setTimeout(function () {
+    if (drawSnapshot) {
+      scheduleFxTimer(function () {
+        if (currentScreen !== 'match' || !gameState || gameState.winner) return;
         if (!isFullBattleJustStarted && !isNowInCheck) {
           SoundFX.play('draw');
         }
-        showDrawToast(gameState.lastDraw.player, gameState.lastDraw.type);
+        showDrawToast(drawSnapshot.player, drawSnapshot.type);
       }, 160);
     }
 
@@ -6600,8 +6726,9 @@ body {
     document.getElementById('match-turn-text').textContent = gameState.winner
       ? getPlayerDisplayName(gameState.winner) + ' の勝利！'
       : turnName + ' の手番';
-    document.getElementById('match-ply-text').textContent =
-      '（通算 ' + gameState.ply + '手目 ／ ' + (turn === E.SENTE ? '先手' : '後手') + ' ' + playerTurnNum + 'ターン目）';
+    document.getElementById('match-ply-text').textContent = gameState.winner
+      ? '（全 ' + gameState.history.length + '手で終局 ／ ' + gameState.winReason + '）'
+      : '（通算 ' + gameState.ply + '手目 ／ ' + (turn === E.SENTE ? '先手' : '後手') + ' ' + playerTurnNum + 'ターン目）';
     cpuThinkingPill.classList.toggle('hidden', !cpuThinking);
 
     const phasePill = document.getElementById('match-phase-pill');
@@ -6619,7 +6746,12 @@ body {
     const bannersEl = document.getElementById('match-banners');
     bannersEl.innerHTML = '';
 
-    if (gameState.lastDraw && gameState.lastDraw.ply === gameState.ply) {
+    if (gameState.winner) {
+      const b = document.createElement('div');
+      b.className = 'banner banner-draw';
+      b.textContent = '🏆 終局：' + getPlayerDisplayName(gameState.winner) + ' の勝利（' + gameState.winReason + ' ／ 全 ' + gameState.history.length + '手）';
+      bannersEl.appendChild(b);
+    } else if (gameState.lastDraw && gameState.lastDraw.ply === gameState.ply) {
       const b = document.createElement('div');
       b.className = 'banner banner-draw';
       const who = getPlayerDisplayName(gameState.lastDraw.player);
@@ -6636,7 +6768,7 @@ body {
       bannersEl.appendChild(b);
     }
 
-    if (gameState.truceTurns > 0 && gameState.ply === gameState.truceTurns * 2 + 1) {
+    if (!gameState.winner && gameState.truceTurns > 0 && gameState.ply === gameState.truceTurns * 2 + 1) {
       const b = document.createElement('div');
       b.className = 'banner banner-danger';
       b.textContent = '⚔ 準備フェーズ終了！この手から全面開戦（敵陣への移動・駒打ち解禁）です！';
@@ -6769,7 +6901,7 @@ body {
           const facingDown = flipped ? piece.owner === E.SENTE : piece.owner === E.GOTE;
           if (facingDown) pieceEl.classList.add('gote-facing');
           if (shouldAnimateMove && isLastMoveTo) {
-            pieceEl.classList.add(gameState.lastMove.promote ? 'piece-promote-flash' : 'piece-land');
+            pieceEl.classList.add(gameState.lastMove.promoted ? 'piece-promote-flash' : 'piece-land');
           }
           pieceEl.textContent = E.getPieceLabel(piece);
           cell.appendChild(pieceEl);
@@ -6797,6 +6929,10 @@ body {
     }
 
     // Controls
+    const btnShowResult = document.getElementById('btn-show-result');
+    if (btnShowResult) {
+      btnShowResult.classList.toggle('hidden', !gameState.winner);
+    }
     const canUndo = gameMode === 'cpu'
       ? undoStack.some(function (st) { return st.turn === humanPlayer; })
       : undoStack.length > 0;
@@ -6823,6 +6959,7 @@ body {
     }
 
     const justDrewHere = !!(
+      !gameState.winner &&
       gameState.lastDraw &&
       gameState.lastDraw.ply === gameState.ply &&
       gameState.lastDraw.player === player &&
@@ -7001,10 +7138,15 @@ body {
   function copyToClipboard(text, message) {
     const toast = document.getElementById('share-toast');
     function showDone() {
+      if (shareToastTimer) {
+        clearTimeout(shareToastTimer);
+        shareToastTimer = null;
+      }
       toast.textContent = message;
       toast.classList.remove('hidden');
-      setTimeout(function () {
+      shareToastTimer = setTimeout(function () {
         toast.classList.add('hidden');
+        shareToastTimer = null;
       }, 2200);
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -7303,12 +7445,18 @@ body {
         const cBtn = document.getElementById('btn-tut-custom-play');
         if (qBtn) {
           qBtn.addEventListener('click', function () {
+            if (currentScreen === 'match' && gameState && !gameState.winner) {
+              if (!confirm('現在の対局を終了して新しいCPU試遊を始めますか？')) return;
+            }
             close(true);
             startQuickCpuMatch();
           });
         }
         if (cBtn) {
           cBtn.addEventListener('click', function () {
+            if (currentScreen === 'match' && gameState && !gameState.winner) {
+              if (!confirm('現在の対局を終了して新しいCPU対戦の配置へ進みますか？')) return;
+            }
             close(true);
             startCustomCpuMatch();
           });
@@ -7409,6 +7557,7 @@ body {
   [selectHumanSide, selectCpuDifficulty, selectCpuStyle, inputTruceTurns].forEach(function (el) {
     el.addEventListener('change', updateSettingsSummaryUI);
   });
+  inputTruceTurns.addEventListener('input', updateSettingsSummaryUI);
 
   btnBackTitle.addEventListener('click', function () {
     if (currentScreen === 'match' && gameState && !gameState.winner) {
@@ -7462,10 +7611,20 @@ body {
 
   document.getElementById('btn-setup-confirm').addEventListener('click', confirmCurrentSetup);
 
+  document.getElementById('btn-show-result').addEventListener('click', function () {
+    if (!gameState || !gameState.winner) return;
+    SoundFX.play('click');
+    showGameOverModal();
+  });
+
   document.getElementById('btn-undo').addEventListener('click', function () {
     if (undoStack.length === 0) return;
     cancelCpuTimer();
+    cancelFxTimers();
     hideDrawToast();
+    hideCutIn();
+    clearConfetti();
+    closeMatchModals();
     if (gameMode === 'cpu') {
       while (undoStack.length > 0) {
         const prev = undoStack.pop();
@@ -7495,6 +7654,10 @@ body {
     const who = getPlayerDisplayName(resigner);
     if (confirm(who + 'が投了しますか？')) {
       cancelCpuTimer();
+      cancelFxTimers();
+      hideDrawToast();
+      hideCutIn();
+      closePromotionModal();
       undoStack.push(E.cloneState(gameState));
       gameState = E.resign(gameState, resigner);
       SoundFX.play('lose');
@@ -7504,14 +7667,18 @@ body {
   });
 
   document.getElementById('btn-new-game').addEventListener('click', function () {
-    if (confirm('現在の対局を終了してタイトル画面に戻りますか？')) {
-      SoundFX.play('click');
-      showScreen('title');
+    if (gameState && !gameState.winner) {
+      if (!confirm('現在の対局を終了してタイトル画面に戻りますか？')) return;
     }
+    SoundFX.play('click');
+    showScreen('title');
   });
 
   document.getElementById('btn-promo-yes').addEventListener('click', function () {
-    if (!pendingPromotion) return;
+    if (!pendingPromotion || !gameState || gameState.winner || isCpuTurn()) {
+      closePromotionModal();
+      return;
+    }
     const move = {
       kind: 'move',
       from: pendingPromotion.from,
@@ -7523,7 +7690,10 @@ body {
   });
 
   document.getElementById('btn-promo-no').addEventListener('click', function () {
-    if (!pendingPromotion) return;
+    if (!pendingPromotion || !gameState || gameState.winner || isCpuTurn()) {
+      closePromotionModal();
+      return;
+    }
     const move = {
       kind: 'move',
       from: pendingPromotion.from,
