@@ -4,34 +4,42 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>駒山将棋 ― 初期配置×デッキ構築アレンジ将棋</title>
-  <meta name="description" content="王将＋選んだ5枚を秘密裏に初期配置し、駒山（山札）からのドローで戦うデッキ構築型アレンジ将棋。ブラウザですぐ遊べます。" />
-  <meta name="theme-color" content="#d9a54c" />
-  <meta property="og:title" content="駒山将棋（Deck Shogi）" />
-  <meta property="og:description" content="王将＋選んだ5枚で陣形を組み、駒山（山札）からの引きで戦うデッキ構築型アレンジ将棋。インストール不要ですぐ対戦できます。" />
+  <meta name="description" content="王将＋選んだ5枚を秘密裏に初期配置し、駒山（山札）からのドローで戦うデッキ構築型アレンジ将棋。登録不要・ブラウザですぐ遊べます。" />
+  <meta name="theme-color" content="#14100d" />
+  <meta property="og:title" content="駒山将棋 ― 初期配置×デッキ構築アレンジ将棋" />
+  <meta property="og:description" content="王将＋選んだ5枚で陣形を組み、駒山（山札）からの引きで戦う新感覚アレンジ将棋。インストール不要・無料ですぐ対戦！" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://onoryaku.github.io/super-shogi/" />
+  <meta property="og:image" content="https://onoryaku.github.io/super-shogi/ogp.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
   <meta property="og:locale" content="ja_JP" />
-  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="駒山将棋 ― 初期配置×デッキ構築アレンジ将棋" />
+  <meta name="twitter:description" content="王将＋選んだ5枚を秘密配置、残り14枚は「駒山」から毎ターンドロー！登録不要・ブラウザですぐ遊べるアレンジ将棋。" />
+  <meta name="twitter:image" content="https://onoryaku.github.io/super-shogi/ogp.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23181512'/%3E%3Cpolygon points='32,6 52,16 56,56 8,56 12,16' fill='%23f6dfad' stroke='%23c49c57' stroke-width='2.5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='28' font-weight='bold' font-family='serif' fill='%231f170f'%3E%E7%8E%8B%3C/text%3E%3C/svg%3E" />
   <style>
 :root {
-  --bg-deep: #181512;
-  --bg-panel: #24201b;
-  --bg-panel-hover: #2f2a23;
-  --border-subtle: #3d352b;
-  --text-main: #f4efe6;
-  --text-muted: #b5a998;
-  --accent-gold: #d9a54c;
-  --accent-gold-strong: #f0be63;
-  --accent-crimson: #c93b3b;
-  --accent-emerald: #3a9c6e;
-  --board-bg: #e4bc78;
-  --board-bg-alt: #dcaf63;
-  --board-line: #4d381d;
-  --piece-wood: #f6dfad;
+  --bg-deep: #14100d;
+  --bg-panel: #211c17;
+  --bg-panel-elevated: #2a241d;
+  --bg-panel-hover: #322b23;
+  --border-subtle: #3f362b;
+  --border-gold: rgba(226, 177, 87, 0.42);
+  --text-main: #f6f0e5;
+  --text-muted: #b8ab98;
+  --accent-gold: #dca648;
+  --accent-gold-strong: #f6cf7c;
+  --accent-crimson: #d03e3e;
+  --accent-emerald: #3ca372;
+  --board-bg: #e7bf79;
+  --board-bg-alt: #d9aa5d;
+  --board-line: #493419;
+  --piece-wood: #f7e1b1;
   --piece-wood-edge: #c49c57;
-  --piece-ink: #1f170f;
-  --piece-promoted: #b82222;
+  --piece-ink: #1e160d;
+  --piece-promoted: #b81f1f;
   --cell-size: clamp(36px, 5.4vw, 56px);
   --font-sans: "Yu Gothic UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
   --font-serif: "Yu Mincho", "Hiragino Mincho ProN", "MS PMincho", Georgia, serif;
@@ -44,15 +52,37 @@
 }
 
 body {
-  background: radial-gradient(circle at top, #27211b 0%, var(--bg-deep) 70%);
+  background: radial-gradient(ellipse at 50% -10%, #2f251b 0%, #191410 48%, var(--bg-deep) 100%);
   color: var(--text-main);
   font-family: var(--font-sans);
   min-height: 100vh;
   line-height: 1.5;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Subtle Japanese traditional pattern overlay */
+.bg-pattern {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.055;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%23f6cf7c' stroke-width='0.9'%3E%3Cpath d='M30 0 L60 30 L30 60 L0 30 Z'/%3E%3Cpath d='M30 0 L30 60 M0 30 L60 30 M15 15 L45 45 M45 15 L15 45'/%3E%3Ccircle cx='30' cy='30' r='5'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.app-header,
+.screen {
+  position: relative;
+  z-index: 1;
 }
 
 .hidden {
   display: none !important;
+}
+
+.sp-only {
+  display: none;
 }
 
 /* Header */
@@ -60,36 +90,83 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 24px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: rgba(20, 17, 14, 0.85);
-  backdrop-filter: blur(8px);
+  padding: 10px 22px;
+  border-bottom: 1px solid rgba(226, 177, 87, 0.22);
+  background: rgba(18, 14, 11, 0.88);
+  backdrop-filter: blur(10px);
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 25;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
 }
 
 .brand {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  align-items: center;
+  gap: 11px;
+  cursor: pointer;
+}
+
+.brand-crest {
+  width: 34px;
+  height: 38px;
+  background: linear-gradient(180deg, #fae8be 0%, #e5be72 100%);
+  clip-path: polygon(50% 4%, 87% 19%, 94% 95%, 6% 95%, 13% 19%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 4px;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--piece-ink);
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55));
+  flex-shrink: 0;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.brand-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .brand h1 {
   font-family: var(--font-serif);
-  font-size: 1.4rem;
-  letter-spacing: 0.08em;
-  color: var(--accent-gold-strong);
+  font-size: 1.32rem;
+  letter-spacing: 0.1em;
+  background: linear-gradient(180deg, #ffe7a8 0%, #d89b3c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.brand-tag {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--accent-gold);
+  border: 1px solid rgba(220, 166, 72, 0.4);
+  background: rgba(220, 166, 72, 0.1);
+  padding: 1px 6px;
+  border-radius: 4px;
 }
 
 .brand-sub {
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
+  margin-top: 2px;
 }
 
 .header-actions {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 7px;
 }
 
 /* Buttons */
@@ -99,19 +176,21 @@ body {
   justify-content: center;
   gap: 6px;
   padding: 9px 16px;
-  border-radius: 8px;
+  border-radius: 9px;
   border: 1px solid var(--border-subtle);
-  background: var(--bg-panel);
+  background: linear-gradient(180deg, #2b251e 0%, #211c17 100%);
   color: var(--text-main);
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.1s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  font-family: inherit;
 }
 
 .btn:hover:not(:disabled) {
-  background: var(--bg-panel-hover);
+  background: linear-gradient(180deg, #362f26 0%, #2a241d 100%);
   border-color: var(--accent-gold);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
 }
 
 .btn:active:not(:disabled) {
@@ -123,24 +202,60 @@ body {
   cursor: not-allowed;
 }
 
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.btn-ghost[aria-pressed="false"] {
+  opacity: 0.65;
+}
+
 .btn-primary {
-  background: linear-gradient(135deg, #d89f3f, #b87c24);
-  border-color: #f0c06c;
-  color: #1a1208;
+  background: linear-gradient(135deg, #ecc065 0%, #d49431 55%, #b6761d 100%);
+  border-color: #ffe09a;
+  color: #1c1206;
+  box-shadow: 0 6px 18px rgba(212, 148, 49, 0.28);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #e7b051, #c98b2e);
-  border-color: #ffe09e;
+  background: linear-gradient(135deg, #f5cd78 0%, #e1a23d 55%, #c58425 100%);
+  border-color: #ffecbe;
+  box-shadow: 0 8px 24px rgba(225, 162, 61, 0.42);
+}
+
+.btn-emerald {
+  background: linear-gradient(135deg, #2e7c58 0%, #225e42 100%);
+  border-color: rgba(114, 224, 171, 0.55);
+  color: #f0fff7;
+  box-shadow: 0 6px 18px rgba(46, 124, 88, 0.25);
+}
+
+.btn-emerald:hover:not(:disabled) {
+  background: linear-gradient(135deg, #379268 0%, #28704e 100%);
+  border-color: #9af0c6;
+  box-shadow: 0 8px 22px rgba(60, 163, 114, 0.38);
+}
+
+.btn-x {
+  background: linear-gradient(180deg, #1d1f22 0%, #0f1012 100%);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.btn-x:hover:not(:disabled) {
+  background: #000000;
+  border-color: #ffffff;
 }
 
 .btn-danger {
-  border-color: rgba(201, 59, 59, 0.55);
-  color: #f5a3a3;
+  border-color: rgba(208, 62, 62, 0.55);
+  color: #ffa5a5;
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: rgba(201, 59, 59, 0.2);
+  background: rgba(208, 62, 62, 0.22);
   border-color: var(--accent-crimson);
 }
 
@@ -153,117 +268,399 @@ body {
 .screen {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 20px 16px 40px;
+  padding: 18px 16px 44px;
 }
 
 /* Title Screen */
 .title-card {
-  max-width: 720px;
-  margin: 24px auto;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: 16px;
-  padding: 32px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  max-width: 820px;
+  margin: 14px auto;
+  background: linear-gradient(180deg, rgba(38, 32, 26, 0.96) 0%, rgba(27, 22, 18, 0.98) 100%);
+  border: 1px solid rgba(226, 177, 87, 0.32);
+  border-radius: 20px;
+  padding: 32px 32px 26px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 232, 178, 0.14);
+  position: relative;
+  overflow: hidden;
+}
+
+.title-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent 5%, #dca648 35%, #ffe6a3 50%, #dca648 65%, transparent 95%);
 }
 
 .title-hero {
   text-align: center;
   margin-bottom: 24px;
+  position: relative;
+}
+
+.hero-emblem {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0;
+  margin-bottom: 12px;
+  height: 68px;
+}
+
+.emblem-piece {
+  background: linear-gradient(180deg, #fceac1 0%, #e4bc71 100%);
+  clip-path: polygon(50% 4%, 87% 19%, 94% 95%, 6% 95%, 13% 19%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 6px;
+  font-family: var(--font-serif);
+  font-weight: 900;
+  color: var(--piece-ink);
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+}
+
+.emblem-center {
+  width: 56px;
+  height: 62px;
+  font-size: 1.7rem;
+  z-index: 2;
+  background: linear-gradient(180deg, #fff1cc 0%, #ebb95d 100%);
+  animation: heroFloat 3.6s ease-in-out infinite;
+}
+
+.emblem-left,
+.emblem-right {
+  width: 44px;
+  height: 48px;
+  font-size: 1.25rem;
+  opacity: 0.9;
+  z-index: 1;
+}
+
+.emblem-left {
+  transform: translateX(8px) rotate(-14deg);
+}
+
+.emblem-right {
+  transform: translateX(-8px) rotate(14deg);
+}
+
+@keyframes heroFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.hero-kicker {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  color: var(--accent-gold);
+  margin-bottom: 4px;
 }
 
 .title-hero h2 {
   font-family: var(--font-serif);
-  font-size: 2.2rem;
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  letter-spacing: 0.16em;
+  background: linear-gradient(180deg, #fff1c2 0%, #ecc065 55%, #c98a2e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-bottom: 8px;
+  text-shadow: 0 6px 24px rgba(220, 166, 72, 0.18);
+}
+
+.hero-lead {
+  color: #dfd5c5;
+  font-size: 0.96rem;
+}
+
+.hero-lead strong {
   color: var(--accent-gold-strong);
-  letter-spacing: 0.12em;
-  margin-bottom: 6px;
 }
 
-.title-hero p {
-  color: var(--text-muted);
-  font-size: 0.95rem;
+.stats-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(220, 166, 72, 0.12);
+  border: 1px solid rgba(220, 166, 72, 0.34);
+  font-size: 0.8rem;
+  color: var(--accent-gold-strong);
+  font-weight: 600;
 }
 
-.rules-box {
-  background: rgba(0, 0, 0, 0.25);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 18px 20px;
+/* 3-Step Visual Showcase */
+.steps-showcase {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
   margin-bottom: 22px;
 }
 
-.rules-box h3 {
-  font-size: 0.95rem;
-  color: var(--accent-gold);
-  margin-bottom: 10px;
-}
-
-.rules-box ul {
-  padding-left: 20px;
-  display: grid;
+.step-card {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 13px;
+  padding: 14px 14px 15px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
-  font-size: 0.9rem;
-  color: #e2d9cb;
 }
 
-.settings-row {
+.step-num {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-family: var(--font-serif);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: rgba(220, 166, 72, 0.55);
+  letter-spacing: 0.08em;
+}
+
+.step-visual {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 18px;
-  background: rgba(217, 165, 76, 0.08);
-  border: 1px solid rgba(217, 165, 76, 0.28);
-  border-radius: 10px;
-  margin-bottom: 24px;
+  gap: 5px;
+  min-height: 34px;
+  margin-bottom: 2px;
 }
 
-.settings-row label {
-  font-weight: 600;
-  font-size: 0.95rem;
-}
-
-.settings-desc {
-  display: block;
+.mini-koma {
+  width: 26px;
+  height: 29px;
+  background: linear-gradient(180deg, #fae8be 0%, #e5be72 100%);
+  clip-path: polygon(50% 4%, 87% 19%, 94% 95%, 6% 95%, 13% 19%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 3px;
+  font-family: var(--font-serif);
   font-size: 0.8rem;
-  font-weight: 400;
+  font-weight: 900;
+  color: var(--piece-ink);
+}
+
+.mini-koma.glow {
+  filter: drop-shadow(0 0 6px rgba(246, 207, 124, 0.85));
+}
+
+.mini-plus,
+.mini-arrow {
+  color: var(--accent-gold);
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
+.mini-deck-pill {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(220, 166, 72, 0.16);
+  border: 1px solid rgba(220, 166, 72, 0.45);
+  color: var(--accent-gold-strong);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.mini-truce-bar {
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(208, 62, 62, 0.14);
+  border: 1px dashed rgba(217, 74, 48, 0.75);
+  color: #ffc1b0;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.step-card h3 {
+  font-size: 0.94rem;
+  color: var(--accent-gold-strong);
+  font-weight: 700;
+}
+
+.step-card p {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.48;
+}
+
+.step-card p strong {
+  color: var(--text-main);
+}
+
+/* Quick Difficulty Selector */
+.quick-diff-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.quick-diff-label {
+  font-size: 0.85rem;
+  font-weight: 700;
   color: var(--text-muted);
 }
 
-.truce-control {
+.segmented-control {
+  display: inline-flex;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.seg-btn {
+  padding: 6px 18px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+}
+
+.seg-btn:hover {
+  color: var(--text-main);
+}
+
+.seg-btn.active {
+  background: linear-gradient(135deg, #e2af52, #c4882a);
+  color: #1a1106;
+  box-shadow: 0 2px 8px rgba(212, 148, 49, 0.35);
+}
+
+/* Title Actions */
+.title-actions {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 11px;
+  margin-bottom: 18px;
+}
+
+.title-actions-main {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 11px;
+}
+
+.btn-hero {
+  flex-direction: column;
+  padding: 15px 18px;
+  gap: 3px;
+  position: relative;
+  border-radius: 12px;
+}
+
+.btn-hero-main {
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.btn-hero-sub {
+  font-size: 0.76rem;
+  font-weight: 600;
+  opacity: 0.84;
+}
+
+.badge-float {
+  position: absolute;
+  top: -9px;
+  right: 12px;
+  background: #f6cf7c;
+  color: #1f1407;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+}
+
+.title-actions-secondary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
 
-.truce-control input[type="number"] {
-  width: 68px;
-  padding: 7px 10px;
-  border-radius: 8px;
+/* Advanced Settings Accordion */
+.advanced-settings {
+  background: rgba(0, 0, 0, 0.24);
   border: 1px solid var(--border-subtle);
-  background: var(--bg-deep);
-  color: var(--text-main);
-  font-size: 1rem;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.advanced-settings summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.85rem;
   font-weight: 700;
-  text-align: center;
+  color: var(--text-muted);
+  user-select: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.advanced-settings summary::-webkit-details-marker {
+  display: none;
+}
+
+.advanced-settings summary::before {
+  content: "▸";
+  display: inline-block;
+  margin-right: 6px;
+  transition: transform 0.15s ease;
+  color: var(--accent-gold);
+}
+
+.advanced-settings[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.advanced-settings summary:hover {
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-main);
+}
+
+.summary-hint {
+  font-size: 0.76rem;
+  color: var(--accent-gold);
+  font-weight: 600;
+}
+
+.advanced-settings-body {
+  padding: 4px 16px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .cpu-settings-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-  margin-bottom: 16px;
-}
-
-@media (max-width: 640px) {
-  .cpu-settings-grid {
-    grid-template-columns: 1fr;
-  }
+  margin: 12px 0 12px;
 }
 
 .setting-field {
-  background: rgba(0, 0, 0, 0.24);
+  background: rgba(0, 0, 0, 0.25);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 10px 12px;
@@ -273,7 +670,7 @@ body {
 }
 
 .setting-field label {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
   font-weight: 600;
 }
@@ -285,73 +682,89 @@ body {
   border: 1px solid var(--border-subtle);
   background: var(--bg-deep);
   color: var(--text-main);
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   font-weight: 600;
 }
 
-.title-actions-secondary {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-@media (max-width: 560px) {
-  .title-actions-secondary {
-    grid-template-columns: 1fr;
-  }
-}
-
-.cpu-thinking-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(58, 156, 110, 0.22);
-  border: 1px solid rgba(58, 156, 110, 0.6);
-  color: #a9f0cc;
-  font-size: 0.8rem;
-  font-weight: 700;
-  animation: pulseFade 1.1s ease-in-out infinite;
-}
-
-@keyframes pulseFade {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.55; }
-}
-
-.title-actions {
+.settings-row {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  background: rgba(220, 166, 72, 0.08);
+  border: 1px solid rgba(220, 166, 72, 0.25);
+  border-radius: 10px;
 }
 
-.title-actions .btn-primary {
-  padding: 14px 24px;
-  font-size: 1.05rem;
+.settings-row label {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.settings-desc {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.truce-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.truce-control input[type="number"] {
+  width: 64px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-deep);
+  color: var(--text-main);
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: center;
 }
 
 /* Privacy Curtain */
 .curtain-card {
   max-width: 520px;
-  margin: 60px auto;
+  margin: 56px auto;
   text-align: center;
-  background: var(--bg-panel);
+  background: linear-gradient(180deg, #27211b, #1d1814);
   border: 1px solid var(--accent-gold);
-  border-radius: 16px;
+  border-radius: 18px;
   padding: 40px 28px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
 }
 
 .curtain-badge {
   display: inline-block;
   padding: 4px 14px;
   border-radius: 999px;
-  background: rgba(217, 165, 76, 0.16);
+  background: rgba(220, 166, 72, 0.16);
   color: var(--accent-gold-strong);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 700;
   margin-bottom: 14px;
+}
+
+.curtain-crest {
+  width: 66px;
+  height: 66px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-gold);
+  background: rgba(220, 166, 72, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 900;
+  color: var(--accent-gold-strong);
 }
 
 .curtain-card h2 {
@@ -372,47 +785,69 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
   padding: 14px 18px;
   background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border: 1px solid rgba(226, 177, 87, 0.25);
+  border-radius: 13px;
 }
 
 .setup-header h2 {
   font-family: var(--font-serif);
-  font-size: 1.35rem;
+  font-size: 1.32rem;
   color: var(--accent-gold-strong);
+}
+
+.setup-subtitle {
+  font-size: 0.83rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.setup-header-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .setup-layout {
   display: grid;
-  grid-template-columns: 360px 1fr;
+  grid-template-columns: 375px 1fr;
   gap: 20px;
   align-items: start;
-}
-
-@media (max-width: 920px) {
-  .setup-layout {
-    grid-template-columns: 1fr;
-  }
 }
 
 .panel-card {
   background: var(--bg-panel);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: 13px;
   padding: 16px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
 }
 
 .panel-title {
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   font-weight: 700;
-  color: var(--accent-gold);
+  color: var(--accent-gold-strong);
   margin-bottom: 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.count-pill {
+  font-size: 0.78rem;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(220, 166, 72, 0.16);
+  border: 1px solid rgba(220, 166, 72, 0.35);
+  color: var(--accent-gold-strong);
+}
+
+.preset-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-bottom: 6px;
 }
 
 .preset-row {
@@ -420,6 +855,11 @@ body {
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 12px;
+}
+
+.preset-btn {
+  padding: 5px 10px;
+  font-size: 0.78rem;
 }
 
 .pool-grid {
@@ -436,7 +876,7 @@ body {
   background: rgba(0, 0, 0, 0.25);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  padding: 8px 10px;
+  padding: 7px 10px;
 }
 
 .pool-piece-name {
@@ -446,9 +886,9 @@ body {
 }
 
 .pool-piece-meta {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
-  margin-left: 6px;
+  margin-left: 5px;
 }
 
 .counter-btns {
@@ -488,11 +928,11 @@ body {
   flex-wrap: wrap;
   gap: 8px;
   padding: 12px;
-  background: rgba(0, 0, 0, 0.25);
-  border: 1px dashed var(--border-subtle);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px dashed rgba(220, 166, 72, 0.35);
   border-radius: 10px;
   margin-bottom: 14px;
-  min-height: 68px;
+  min-height: 70px;
 }
 
 .tray-chip {
@@ -501,51 +941,80 @@ body {
   justify-content: center;
   width: 44px;
   height: 48px;
-  background: var(--piece-wood);
+  padding-top: 5px;
+  background: linear-gradient(180deg, #fceac1 0%, #e5be72 100%);
   color: var(--piece-ink);
   font-family: var(--font-serif);
-  font-size: 1.25rem;
-  font-weight: 700;
-  clip-path: polygon(50% 4%, 87% 20%, 94% 94%, 6% 94%, 13% 20%);
+  font-size: 1.24rem;
+  font-weight: 800;
+  clip-path: polygon(50% 4%, 87% 19%, 94% 95%, 6% 95%, 13% 19%);
   cursor: pointer;
   border: none;
-  transition: transform 0.1s ease, filter 0.12s ease;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+  transition: transform 0.12s ease, filter 0.12s ease;
 }
 
 .tray-chip:hover {
   transform: translateY(-2px);
-  filter: brightness(1.06);
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.5)) brightness(1.06);
 }
 
 .tray-chip.selected {
-  background: #ffe08a;
-  box-shadow: 0 0 0 3px var(--accent-gold-strong);
-  transform: translateY(-3px) scale(1.06);
+  background: linear-gradient(180deg, #fff4bd 0%, #f2c35c 100%);
+  filter: drop-shadow(0 0 8px rgba(246, 207, 124, 0.9));
+  transform: translateY(-4px) scale(1.07);
 }
 
 .tray-chip.placed {
-  opacity: 0.35;
+  opacity: 0.32;
 }
 
 .deck-preview {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
-  background: rgba(0, 0, 0, 0.2);
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.05);
   padding: 10px 12px;
   border-radius: 8px;
+  line-height: 1.5;
+}
+
+.setup-board-hint {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  text-align: center;
+  max-width: 540px;
 }
 
 /* Shogi Board */
+.board-stage {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+}
+
 .board-frame {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  background: #5c3f1d;
+  background: linear-gradient(160deg, #6b4922 0%, #4b3113 55%, #3a240d 100%);
   padding: 14px 18px 18px 14px;
-  border-radius: 12px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 220, 160, 0.25);
-  border: 2px solid #3c2710;
+  border-radius: 14px;
+  box-shadow:
+    0 20px 46px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 224, 168, 0.32),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.45);
+  border: 2px solid #2b1a09;
   user-select: none;
+  transition: box-shadow 0.25s ease;
+}
+
+.board-frame.board-in-check {
+  box-shadow:
+    0 0 0 2px rgba(217, 45, 45, 0.8),
+    0 0 32px rgba(217, 45, 45, 0.35),
+    0 20px 46px rgba(0, 0, 0, 0.62);
 }
 
 .board-top-coords {
@@ -555,8 +1024,9 @@ body {
   margin-bottom: 4px;
   text-align: center;
   font-size: 0.78rem;
-  color: #f3d7a3;
-  font-weight: 600;
+  color: #f4d8a3;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 .board-middle {
@@ -568,8 +1038,17 @@ body {
   display: grid;
   grid-template-columns: repeat(9, var(--cell-size));
   grid-template-rows: repeat(9, var(--cell-size));
-  background: linear-gradient(155deg, var(--board-bg) 0%, var(--board-bg-alt) 100%);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(130, 82, 24, 0.04) 0px,
+      rgba(130, 82, 24, 0.04) 2px,
+      transparent 2px,
+      transparent 9px
+    ),
+    linear-gradient(155deg, #ecc57f 0%, #dfb061 52%, #d39f4e 100%);
   border: 2px solid var(--board-line);
+  box-shadow: inset 0 0 14px rgba(84, 52, 16, 0.22);
   position: relative;
 }
 
@@ -581,14 +1060,15 @@ body {
   align-items: center;
   text-align: center;
   font-size: 0.78rem;
-  color: #f3d7a3;
-  font-weight: 600;
+  color: #f4d8a3;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 .cell {
   width: var(--cell-size);
   height: var(--cell-size);
-  border: 1px solid rgba(77, 56, 29, 0.65);
+  border: 1px solid rgba(73, 52, 25, 0.62);
   position: relative;
   display: flex;
   align-items: center;
@@ -598,85 +1078,105 @@ body {
 }
 
 .cell:hover {
-  background: rgba(255, 245, 210, 0.26);
+  background: rgba(255, 248, 220, 0.24);
+}
+
+/* Authentic Shogi board star points (星) */
+.cell.star-br::before {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3d2a12;
+  right: -4px;
+  bottom: -4px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Hover lift on controllable pieces */
+.cell.own-piece-hover:hover .piece {
+  transform: translateY(-2px) scale(1.03);
+}
+
+.cell.own-piece-hover:hover .piece.gote-facing {
+  transform: rotate(180deg) translateY(2px) scale(1.03);
 }
 
 /* Territory shading during setup / truce */
 .cell.territory-own {
-  background: rgba(255, 244, 195, 0.2);
+  background: rgba(255, 247, 204, 0.22);
 }
 
 .cell.territory-locked {
-  background: rgba(40, 26, 12, 0.28);
+  background: rgba(34, 21, 9, 0.3);
 }
 
 .cell.nifu-blocked {
   background: repeating-linear-gradient(
     -45deg,
-    rgba(201, 59, 59, 0.16),
-    rgba(201, 59, 59, 0.16) 5px,
-    rgba(40, 26, 12, 0.24) 5px,
-    rgba(40, 26, 12, 0.24) 10px
+    rgba(208, 62, 62, 0.18),
+    rgba(208, 62, 62, 0.18) 5px,
+    rgba(34, 21, 9, 0.25) 5px,
+    rgba(34, 21, 9, 0.25) 10px
   );
   cursor: not-allowed;
 }
 
-.cell.nifu-blocked:hover {
-  background: repeating-linear-gradient(
-    -45deg,
-    rgba(201, 59, 59, 0.26),
-    rgba(201, 59, 59, 0.26) 5px,
-    rgba(40, 26, 12, 0.28) 5px,
-    rgba(40, 26, 12, 0.28) 10px
-  );
-}
-
 .cell.truce-border-top {
-  border-top: 3px dashed rgba(217, 74, 48, 0.85);
+  border-top: 3px dashed rgba(217, 74, 48, 0.88);
 }
 
 .cell.truce-border-bottom {
-  border-bottom: 3px dashed rgba(217, 74, 48, 0.85);
+  border-bottom: 3px dashed rgba(217, 74, 48, 0.88);
 }
 
 .cell.selected {
-  background: rgba(240, 190, 60, 0.58) !important;
+  background: rgba(246, 198, 70, 0.62) !important;
   box-shadow: inset 0 0 0 2px #8a5600;
 }
 
 .cell.last-move {
-  background: rgba(255, 224, 102, 0.35);
+  background: rgba(255, 226, 108, 0.36);
 }
 
 .cell.legal-move::after {
   content: "";
   position: absolute;
-  width: 30%;
-  height: 30%;
+  width: 32%;
+  height: 32%;
   border-radius: 50%;
-  background: rgba(34, 145, 92, 0.65);
+  background: rgba(36, 152, 96, 0.72);
+  box-shadow: 0 0 6px rgba(36, 152, 96, 0.45);
   pointer-events: none;
 }
 
 .cell.legal-capture {
-  background: rgba(214, 65, 65, 0.32) !important;
-  box-shadow: inset 0 0 0 2px rgba(185, 32, 32, 0.75);
+  background: rgba(214, 65, 65, 0.34) !important;
+  box-shadow: inset 0 0 0 2px rgba(185, 32, 32, 0.8);
 }
 
 .cell.in-check {
-  background: rgba(220, 42, 42, 0.45) !important;
-  box-shadow: inset 0 0 0 3px #d91c1c;
+  background: rgba(220, 42, 42, 0.48) !important;
+  box-shadow: inset 0 0 0 3px #e01e1e;
+  animation: checkPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes checkPulse {
+  0%, 100% { box-shadow: inset 0 0 0 3px #e01e1e; }
+  50% { box-shadow: inset 0 0 0 4px #ff7777; }
 }
 
 .cell.sightline-warn {
   box-shadow: inset 0 0 0 3px #f59e0b;
 }
 
-/* Shogi Piece */
+/* Shogi Piece (enhanced wood depth) */
 .piece {
-  width: 84%;
-  height: 88%;
-  background: linear-gradient(180deg, #fae8be 0%, #eccb86 100%);
+  width: 85%;
+  height: 89%;
+  background: linear-gradient(180deg, #fdf0cf 0%, #f1d396 58%, #dfba70 100%);
   clip-path: polygon(50% 4%, 87% 19%, 94% 95%, 6% 95%, 13% 19%);
   display: flex;
   align-items: center;
@@ -684,11 +1184,13 @@ body {
   padding-top: 10%;
   font-family: var(--font-serif);
   font-size: calc(var(--cell-size) * 0.48);
-  font-weight: 800;
+  font-weight: 900;
   color: var(--piece-ink);
-  filter: drop-shadow(0 2px 2px rgba(45, 28, 8, 0.45));
+  filter: drop-shadow(0 2px 2px rgba(42, 24, 6, 0.52));
   pointer-events: none;
-  transition: transform 0.12s ease;
+  transition: transform 0.14s ease, filter 0.14s ease;
+  position: relative;
+  z-index: 2;
 }
 
 .piece.gote-facing {
@@ -697,6 +1199,96 @@ body {
 
 .piece.promoted {
   color: var(--piece-promoted);
+  background: linear-gradient(180deg, #fff2d6 0%, #f4d394 58%, #e2b86d 100%);
+}
+
+.piece.piece-land {
+  animation: pieceLand 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.piece.gote-facing.piece-land {
+  animation: pieceLandGote 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.piece.piece-promote-flash {
+  animation: promoteFlash 0.55s ease-out;
+}
+
+.piece.gote-facing.piece-promote-flash {
+  animation: promoteFlashGote 0.55s ease-out;
+}
+
+@keyframes pieceLand {
+  0% { transform: scale(1.22) translateY(-4px); }
+  70% { transform: scale(0.95) translateY(0); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+@keyframes pieceLandGote {
+  0% { transform: rotate(180deg) scale(1.22) translateY(-4px); }
+  70% { transform: rotate(180deg) scale(0.95) translateY(0); }
+  100% { transform: rotate(180deg) scale(1) translateY(0); }
+}
+
+@keyframes promoteFlash {
+  0% { transform: scale(1.3); filter: drop-shadow(0 0 14px rgba(235, 52, 52, 0.95)); }
+  100% { transform: scale(1); filter: drop-shadow(0 2px 2px rgba(42, 24, 6, 0.52)); }
+}
+
+@keyframes promoteFlashGote {
+  0% { transform: rotate(180deg) scale(1.3); filter: drop-shadow(0 0 14px rgba(235, 52, 52, 0.95)); }
+  100% { transform: rotate(180deg) scale(1); filter: drop-shadow(0 2px 2px rgba(42, 24, 6, 0.52)); }
+}
+
+/* Draw Toast (Floating over board bottom-right) */
+.draw-toast {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px 9px 10px;
+  border-radius: 12px;
+  background: rgba(22, 28, 24, 0.94);
+  border: 1px solid rgba(98, 224, 164, 0.72);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), 0 0 18px rgba(60, 163, 114, 0.25);
+  pointer-events: none;
+  animation: drawToastIn 0.32s cubic-bezier(0.2, 1.2, 0.3, 1);
+}
+
+.draw-toast-koma {
+  width: 34px;
+  height: 38px;
+  background: linear-gradient(180deg, #fff0c4 0%, #e4b863 100%);
+  clip-path: polygon(50% 4%, 87% 19%, 94% 95%, 6% 95%, 13% 19%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 4px;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: var(--piece-ink);
+  flex-shrink: 0;
+}
+
+.draw-toast-kicker {
+  font-size: 0.7rem;
+  color: #8ee8bc;
+  font-weight: 700;
+}
+
+.draw-toast-name {
+  font-size: 0.9rem;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+@keyframes drawToastIn {
+  0% { opacity: 0; transform: translateY(14px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 /* Match Layout */
@@ -706,26 +1298,53 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 18px;
+  padding: 11px 16px;
   background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid rgba(226, 177, 87, 0.22);
   border-radius: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .turn-badge {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 1.08rem;
+  font-size: 1.04rem;
   font-weight: 800;
+  flex-wrap: wrap;
+}
+
+.match-ply-text {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-weight: 500;
 }
 
 .turn-dot {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   background: var(--accent-gold-strong);
+  box-shadow: 0 0 10px rgba(246, 207, 124, 0.8);
+}
+
+.cpu-thinking-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(60, 163, 114, 0.22);
+  border: 1px solid rgba(60, 163, 114, 0.6);
+  color: #a9f0cc;
+  font-size: 0.78rem;
+  font-weight: 700;
+  animation: pulseFade 1.1s ease-in-out infinite;
+}
+
+@keyframes pulseFade {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
 }
 
 .phase-pill {
@@ -734,57 +1353,57 @@ body {
   gap: 6px;
   padding: 5px 12px;
   border-radius: 999px;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 700;
 }
 
 .phase-pill.truce {
-  background: rgba(217, 165, 76, 0.18);
-  border: 1px solid rgba(217, 165, 76, 0.55);
+  background: rgba(220, 166, 72, 0.18);
+  border: 1px solid rgba(220, 166, 72, 0.55);
   color: var(--accent-gold-strong);
 }
 
 .phase-pill.open {
-  background: rgba(201, 59, 59, 0.22);
-  border: 1px solid rgba(201, 59, 59, 0.65);
-  color: #ffb0b0;
+  background: rgba(208, 62, 62, 0.22);
+  border: 1px solid rgba(208, 62, 62, 0.65);
+  color: #ffb4b4;
 }
 
 .banner-stack {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 14px;
+  gap: 7px;
+  margin-bottom: 12px;
 }
 
 .banner {
-  padding: 10px 14px;
+  padding: 9px 14px;
   border-radius: 9px;
-  font-size: 0.9rem;
+  font-size: 0.87rem;
   font-weight: 600;
 }
 
 .banner-draw {
-  background: rgba(58, 156, 110, 0.2);
-  border: 1px solid rgba(58, 156, 110, 0.55);
-  color: #a9f0cc;
+  background: rgba(60, 163, 114, 0.18);
+  border: 1px solid rgba(60, 163, 114, 0.52);
+  color: #b4f5d4;
 }
 
 .banner-warn {
   background: rgba(234, 158, 32, 0.2);
   border: 1px solid rgba(234, 158, 32, 0.65);
-  color: #ffe09e;
+  color: #ffe2a4;
 }
 
 .banner-danger {
-  background: rgba(201, 59, 59, 0.24);
-  border: 1px solid rgba(201, 59, 59, 0.7);
-  color: #ffc2c2;
+  background: rgba(208, 62, 62, 0.24);
+  border: 1px solid rgba(208, 62, 62, 0.72);
+  color: #ffc5c5;
 }
 
 .match-grid {
   display: grid;
-  grid-template-columns: 270px auto 270px;
+  grid-template-columns: 274px auto 274px;
   gap: 18px;
   align-items: start;
   justify-content: center;
@@ -794,9 +1413,826 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  width: 270px;
+  width: 274px;
 }
 
+.player-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 13px;
+  padding: 13px 14px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.player-card.active-turn {
+  border-color: var(--accent-gold-strong);
+  box-shadow: 0 0 0 1px rgba(246, 207, 124, 0.35), 0 10px 26px rgba(0, 0, 0, 0.4);
+}
+
+.player-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.player-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.player-name {
+  font-weight: 800;
+  font-size: 0.94rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-deck-tag {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+/* Stacked Deck Button */
+.deck-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(226, 177, 87, 0.48);
+  background: linear-gradient(180deg, rgba(226, 177, 87, 0.2), rgba(168, 114, 34, 0.14));
+  color: var(--accent-gold-strong);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+  font-family: inherit;
+}
+
+.deck-btn:hover {
+  background: rgba(226, 177, 87, 0.3);
+  border-color: var(--accent-gold-strong);
+  transform: translateY(-1px);
+}
+
+.deck-btn.deck-shake {
+  animation: deckShake 0.45s ease;
+}
+
+@keyframes deckShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-3px) rotate(-3deg); }
+  45% { transform: translateX(3px) rotate(3deg); }
+  70% { transform: translateX(-2px); }
+}
+
+.deck-stack-icon {
+  position: relative;
+  width: 15px;
+  height: 17px;
+  display: inline-block;
+}
+
+.deck-stack-icon span {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #fae8be, #d4a653);
+  clip-path: polygon(50% 4%, 87% 19%, 94% 95%, 6% 95%, 13% 19%);
+}
+
+.deck-stack-icon span:first-child {
+  transform: translate(3px, 2px);
+  opacity: 0.48;
+}
+
+.deck-btn-text strong {
+  font-size: 0.94rem;
+  color: #fff2cc;
+}
+
+.hand-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.hand-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 46px;
+}
+
+.hand-empty {
+  font-size: 0.82rem;
+  color: #7d7264;
+  align-self: center;
+}
+
+.hand-piece-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px 5px 6px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(246, 223, 173, 0.08);
+  color: var(--text-main);
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.1s ease, background 0.12s ease, border-color 0.12s ease;
+  font-family: inherit;
+}
+
+.hand-piece-btn:hover:not(:disabled) {
+  background: rgba(246, 223, 173, 0.2);
+  border-color: var(--accent-gold);
+  transform: translateY(-1px);
+}
+
+.hand-piece-btn.selected {
+  background: rgba(246, 207, 124, 0.34);
+  border-color: var(--accent-gold-strong);
+  box-shadow: 0 0 0 2px rgba(246, 207, 124, 0.35);
+}
+
+.hand-piece-btn.just-drawn {
+  border-color: #6ee7b7;
+  background: rgba(60, 163, 114, 0.24);
+  box-shadow: 0 0 12px rgba(60, 163, 114, 0.45);
+  animation: drawPulse 1.4s ease-in-out 2;
+}
+
+@keyframes drawPulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(110, 231, 183, 0.4); }
+  50% { box-shadow: 0 0 18px rgba(110, 231, 183, 0.85); }
+}
+
+.hand-new-tag {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  background: #3ca372;
+  color: #ffffff;
+  font-size: 0.58rem;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+
+.hand-piece-btn:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+
+.hand-koma-chip {
+  width: 24px;
+  height: 27px;
+  background: linear-gradient(180deg, #fceac1 0%, #e2b96d 100%);
+  clip-path: polygon(50% 4%, 87% 19%, 94% 95%, 6% 95%, 13% 19%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 3px;
+  font-family: var(--font-serif);
+  font-size: 0.85rem;
+  font-weight: 900;
+  color: var(--piece-ink);
+}
+
+.hand-count {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--accent-gold-strong);
+}
+
+.board-center-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.board-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* History Log & Rule Note */
+.history-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 13px;
+  padding: 13px 14px;
+}
+
+.history-count {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.history-list {
+  max-height: 290px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.81rem;
+}
+
+.history-entry {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.history-draw {
+  font-size: 0.74rem;
+  color: #8ee0b5;
+  margin-top: 2px;
+}
+
+.rule-note-body {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  display: grid;
+  gap: 6px;
+}
+
+/* Cut-in Banner Overlay */
+.cutin-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.cutin-band {
+  width: 100%;
+  padding: 18px 20px;
+  text-align: center;
+  background: linear-gradient(90deg, transparent 0%, rgba(20, 14, 9, 0.94) 18%, rgba(20, 14, 9, 0.94) 82%, transparent 100%);
+  border-top: 2px solid var(--accent-gold-strong);
+  border-bottom: 2px solid var(--accent-gold-strong);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+  animation: cutinSlide 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.cutin-band.cutin-open {
+  background: linear-gradient(90deg, transparent 0%, rgba(120, 22, 18, 0.94) 18%, rgba(120, 22, 18, 0.94) 82%, transparent 100%);
+  border-color: #ffd37a;
+}
+
+.cutin-band.cutin-check {
+  background: linear-gradient(90deg, transparent 0%, rgba(145, 20, 20, 0.92) 22%, rgba(145, 20, 20, 0.92) 78%, transparent 100%);
+  border-color: #ff9c9c;
+  animation-duration: 0.95s;
+}
+
+.cutin-sub {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  color: var(--accent-gold-strong);
+  margin-bottom: 2px;
+}
+
+.cutin-main {
+  font-family: var(--font-serif);
+  font-size: clamp(1.5rem, 4.5vw, 2.3rem);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #fff6dc;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);
+}
+
+@keyframes cutinSlide {
+  0% { opacity: 0; transform: scaleY(0.2) translateX(-30px); }
+  16% { opacity: 1; transform: scaleY(1) translateX(0); }
+  78% { opacity: 1; transform: scaleY(1) translateX(0); }
+  100% { opacity: 0; transform: scaleY(0.4) translateX(30px); }
+}
+
+/* Confetti Layer */
+.confetti-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 55;
+  overflow: hidden;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -16px;
+  width: 9px;
+  height: 15px;
+  border-radius: 2px;
+  opacity: 0.92;
+  animation: confettiFall linear forwards;
+}
+
+@keyframes confettiFall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  85% { opacity: 0.95; }
+  100% { transform: translateY(105vh) rotate(560deg); opacity: 0; }
+}
+
+/* Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.76);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 16px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 430px;
+  background: linear-gradient(180deg, #27211b, #1d1814);
+  border: 1px solid var(--accent-gold);
+  border-radius: 16px;
+  padding: 24px;
+  text-align: center;
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.7);
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.modal-card h3 {
+  font-family: var(--font-serif);
+  font-size: 1.38rem;
+  color: var(--accent-gold-strong);
+  margin-bottom: 10px;
+}
+
+.modal-card p {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  margin-bottom: 18px;
+}
+
+/* Interactive Tutorial Modal */
+.modal-tutorial-card {
+  max-width: 560px;
+  text-align: left;
+  padding: 22px 24px 20px;
+}
+
+.tut-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.tut-badge {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--accent-gold-strong);
+  background: rgba(220, 166, 72, 0.16);
+  border: 1px solid rgba(220, 166, 72, 0.4);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.tut-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.tut-close-btn:hover {
+  color: var(--text-main);
+  border-color: var(--accent-gold);
+}
+
+.tut-progress {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.tut-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #dca648, #fae096);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.tut-step-indicator {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.tut-title {
+  margin-bottom: 10px !important;
+  font-size: 1.32rem !important;
+}
+
+.tut-body {
+  font-size: 0.9rem;
+  color: #e4dac9;
+  line-height: 1.62;
+  margin-bottom: 14px;
+}
+
+.tut-body strong {
+  color: var(--accent-gold-strong);
+}
+
+.tut-stage {
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.tut-feedback {
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(60, 163, 114, 0.2);
+  border: 1px solid rgba(98, 224, 164, 0.55);
+  color: #bdf7da;
+  font-size: 0.84rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.tut-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.tut-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.tut-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  border: none;
+}
+
+.tut-dot.active {
+  background: var(--accent-gold-strong);
+  transform: scale(1.25);
+}
+
+/* Tutorial Stage Components */
+.tut-split-diagram {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.tut-box {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(220, 166, 72, 0.25);
+  border-radius: 10px;
+  padding: 12px 10px;
+}
+
+.tut-box-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--accent-gold-strong);
+  margin-bottom: 8px;
+}
+
+.tut-koma-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.tut-mini-board {
+  display: grid;
+  grid-template-columns: repeat(5, 48px);
+  grid-template-rows: repeat(3, 48px);
+  justify-content: center;
+  margin: 0 auto 10px;
+  background: linear-gradient(155deg, #ecc57f 0%, #d8a656 100%);
+  border: 2px solid #493419;
+  width: fit-content;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.tut-mini-cell {
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgba(73, 52, 25, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+}
+
+.tut-mini-cell.tut-target {
+  background: rgba(255, 247, 200, 0.26);
+}
+
+.tut-mini-cell.tut-target:hover {
+  background: rgba(255, 244, 160, 0.5);
+}
+
+.tut-mini-cell.tut-locked {
+  background: rgba(30, 18, 8, 0.4);
+  cursor: default;
+}
+
+.tut-mini-cell.tut-border-top {
+  border-top: 3px dashed #d94a30;
+}
+
+.tut-mini-piece {
+  width: 38px;
+  height: 41px;
+  background: linear-gradient(180deg, #fdf0cf 0%, #e5be72 100%);
+  clip-path: polygon(50% 4%, 87% 19%, 94% 95%, 6% 95%, 13% 19%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 4px;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--piece-ink);
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
+}
+
+.tut-mini-piece.gote {
+  transform: rotate(180deg);
+}
+
+.tut-hand-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: #f3e8d5;
+  flex-wrap: wrap;
+}
+
+.tut-draw-demo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.tut-draw-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.tut-drawn-tray {
+  display: flex;
+  gap: 6px;
+  min-height: 42px;
+  align-items: center;
+  padding: 6px 12px;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 9px;
+  border: 1px dashed rgba(220, 166, 72, 0.35);
+}
+
+.tut-deck-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tut-deck-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(220, 166, 72, 0.28);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.tut-deck-card strong {
+  display: block;
+  color: var(--accent-gold-strong);
+  font-size: 0.88rem;
+  margin-bottom: 3px;
+}
+
+.tut-deck-card span {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.tut-final-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Promotion Modal */
+.promo-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.promo-cancel-row {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+}
+
+.promo-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text-main);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.promo-btn:hover {
+  border-color: var(--accent-gold-strong);
+  background: rgba(220, 166, 72, 0.16);
+}
+
+.promo-piece-preview {
+  width: 54px;
+  height: 58px;
+  background: linear-gradient(180deg, #fae8be 0%, #e6be72 100%);
+  clip-path: polygon(50% 4%, 87% 19%, 94% 95%, 6% 95%, 13% 19%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 8px;
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  font-weight: 900;
+  color: var(--piece-ink);
+}
+
+.promo-piece-preview.promoted {
+  color: var(--piece-promoted);
+}
+
+/* Deck Modal */
+.deck-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 18px;
+  text-align: left;
+}
+
+.deck-modal-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(0, 0, 0, 0.26);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+/* Game Over Modal & Share Box */
+.modal-gameover-card {
+  max-width: 470px;
+}
+
+.gameover-badge {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  background: rgba(220, 166, 72, 0.18);
+  border: 1px solid rgba(220, 166, 72, 0.55);
+  color: var(--accent-gold-strong);
+  margin-bottom: 10px;
+}
+
+.gameover-badge.defeat {
+  background: rgba(208, 62, 62, 0.18);
+  border-color: rgba(208, 62, 62, 0.5);
+  color: #ffb0b0;
+}
+
+.gameover-summary {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.summary-cell {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+
+.summary-cell-label {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.summary-cell-val {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-top: 2px;
+}
+
+.share-box {
+  background: rgba(220, 166, 72, 0.08);
+  border: 1px solid rgba(220, 166, 72, 0.3);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.share-box-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent-gold-strong);
+  margin-bottom: 9px;
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.share-toast {
+  margin-top: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #8ee8bc;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Responsive */
 @media (max-width: 1080px) {
   .match-grid {
     grid-template-columns: 1fr;
@@ -832,30 +2268,60 @@ body {
   }
 }
 
+@media (max-width: 920px) {
+  .setup-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .steps-showcase {
+    grid-template-columns: 1fr;
+  }
+  .title-actions-main {
+    grid-template-columns: 1fr;
+  }
+  .cpu-settings-grid {
+    grid-template-columns: 1fr;
+  }
+  .tut-deck-cards {
+    grid-template-columns: 1fr;
+  }
+  .tut-split-diagram {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 560px) {
   :root {
-    --cell-size: clamp(28px, calc((100vw - 60px) / 9), 44px);
+    --cell-size: clamp(28px, calc((100vw - 56px) / 9), 44px);
+  }
+  .sp-only {
+    display: inline;
+  }
+  .btn-label-hide-xs {
+    display: none;
+  }
+  .brand-tag,
+  .brand-sub {
+    display: none;
   }
   .app-header {
-    padding: 10px 12px;
+    padding: 9px 12px;
     gap: 8px;
   }
-  .brand {
-    flex-direction: column;
-    gap: 2px;
-  }
   .brand h1 {
-    font-size: 1.2rem;
-  }
-  .brand-sub {
-    font-size: 0.72rem;
+    font-size: 1.18rem;
   }
   .screen {
-    padding: 12px 8px 32px;
+    padding: 12px 8px 34px;
   }
   .title-card {
-    padding: 20px 16px;
-    margin: 12px auto;
+    padding: 22px 15px 18px;
+    margin: 6px auto;
+  }
+  .title-actions-secondary {
+    grid-template-columns: 1fr;
   }
   .setup-header {
     padding: 12px;
@@ -864,8 +2330,7 @@ body {
     padding: 10px 12px;
   }
   .turn-badge {
-    font-size: 0.95rem;
-    flex-wrap: wrap;
+    font-size: 0.94rem;
   }
   .board-frame {
     padding: 8px 8px 10px 8px;
@@ -879,273 +2344,60 @@ body {
     margin-left: 2px;
     font-size: 0.7rem;
   }
-}
-
-.player-card {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 14px;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.player-card.active-turn {
-  border-color: var(--accent-gold-strong);
-  box-shadow: 0 0 0 1px rgba(240, 190, 99, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
-}
-
-.player-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.player-name {
-  font-weight: 800;
-  font-size: 1rem;
-}
-
-.deck-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(217, 165, 76, 0.45);
-  background: rgba(217, 165, 76, 0.14);
-  color: var(--accent-gold-strong);
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.deck-btn:hover {
-  background: rgba(217, 165, 76, 0.28);
-}
-
-.hand-label {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  margin-bottom: 6px;
-}
-
-.hand-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-height: 46px;
-}
-
-.hand-empty {
-  font-size: 0.82rem;
-  color: #7d7264;
-  align-self: center;
-}
-
-.hand-piece-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: rgba(246, 223, 173, 0.12);
-  color: var(--text-main);
-  cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease;
-}
-
-.hand-piece-btn:hover:not(:disabled) {
-  background: rgba(246, 223, 173, 0.24);
-  border-color: var(--accent-gold);
-}
-
-.hand-piece-btn.selected {
-  background: rgba(240, 190, 99, 0.35);
-  border-color: var(--accent-gold-strong);
-  box-shadow: 0 0 0 2px rgba(240, 190, 99, 0.35);
-}
-
-.hand-piece-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.hand-kanji {
-  font-family: var(--font-serif);
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: #fae5b8;
-}
-
-.hand-count {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--accent-gold-strong);
-}
-
-.board-center-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
-.board-controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-
-/* History Log */
-.history-card {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 14px;
-}
-
-.history-list {
-  max-height: 290px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.82rem;
-}
-
-.history-entry {
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.22);
-}
-
-.history-draw {
-  font-size: 0.76rem;
-  color: #8ee0b5;
-  margin-top: 2px;
-}
-
-/* Modal */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.72);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-  padding: 16px;
-}
-
-.modal-card {
-  width: 100%;
-  max-width: 420px;
-  background: var(--bg-panel);
-  border: 1px solid var(--accent-gold);
-  border-radius: 14px;
-  padding: 24px;
-  text-align: center;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-}
-
-.modal-card h3 {
-  font-family: var(--font-serif);
-  font-size: 1.35rem;
-  color: var(--accent-gold-strong);
-  margin-bottom: 10px;
-}
-
-.modal-card p {
-  color: var(--text-muted);
-  font-size: 0.92rem;
-  margin-bottom: 18px;
-}
-
-.promo-choices {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.promo-cancel-row {
-  margin-top: 14px;
-  display: flex;
-  justify-content: center;
-}
-
-.promo-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 16px;
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle);
-  background: rgba(0, 0, 0, 0.25);
-  color: var(--text-main);
-  cursor: pointer;
-}
-
-.promo-btn:hover {
-  border-color: var(--accent-gold-strong);
-  background: rgba(217, 165, 76, 0.16);
-}
-
-.promo-piece-preview {
-  width: 54px;
-  height: 58px;
-  background: linear-gradient(180deg, #fae8be 0%, #eccb86 100%);
-  clip-path: polygon(50% 4%, 87% 19%, 94% 95%, 6% 95%, 13% 19%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-top: 8px;
-  font-family: var(--font-serif);
-  font-size: 1.6rem;
-  font-weight: 800;
-  color: var(--piece-ink);
-}
-
-.promo-piece-preview.promoted {
-  color: var(--piece-promoted);
-}
-
-.deck-modal-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  margin-bottom: 18px;
-  text-align: left;
-}
-
-.deck-modal-item {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 12px;
-  background: rgba(0, 0, 0, 0.26);
-  border-radius: 8px;
-  font-size: 0.92rem;
-}
-
-.modal-actions {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
+  .cell.star-br::before {
+    width: 5px;
+    height: 5px;
+    right: -3px;
+    bottom: -3px;
+  }
+  .draw-toast {
+    bottom: 8px;
+    right: 8px;
+    padding: 7px 11px 7px 8px;
+  }
+  .tut-mini-board {
+    grid-template-columns: repeat(5, 42px);
+    grid-template-rows: repeat(3, 42px);
+  }
+  .tut-mini-cell {
+    width: 42px;
+    height: 42px;
+  }
+  .tut-mini-piece {
+    width: 33px;
+    height: 36px;
+    font-size: 1rem;
+  }
 }
 
 </style>
 </head>
 <body>
+  <div class="bg-pattern" aria-hidden="true"></div>
+
   <header class="app-header">
-    <div class="brand">
-      <h1>駒山将棋</h1>
-      <span class="brand-sub">初期配置×デッキ構築 アレンジ将棋</span>
+    <div class="brand" id="brand-home" title="駒山将棋">
+      <div class="brand-crest" aria-hidden="true">
+        <span>王</span>
+      </div>
+      <div class="brand-text">
+        <div class="brand-title-row">
+          <h1>駒山将棋</h1>
+          <span class="brand-tag">DECK SHOGI</span>
+        </div>
+        <span class="brand-sub">初期配置 × 山札ドロー アレンジ将棋</span>
+      </div>
     </div>
     <div class="header-actions">
-      <button id="btn-back-title" class="btn btn-sm hidden">タイトルへ戻る</button>
+      <button id="btn-open-tutorial-header" class="btn btn-sm btn-ghost" title="遊び方チュートリアルを開く">
+        <span class="btn-icon" aria-hidden="true">📖</span>
+        <span class="btn-label-hide-xs">遊び方</span>
+      </button>
+      <button id="btn-sound-toggle" class="btn btn-sm btn-ghost" title="効果音のON/OFF" aria-pressed="true">
+        <span id="sound-icon" class="btn-icon" aria-hidden="true">🔊</span>
+        <span id="sound-label" class="btn-label-hide-xs">効果音</span>
+      </button>
+      <button id="btn-back-title" class="btn btn-sm hidden">タイトルへ</button>
     </div>
   </header>
 
@@ -1153,71 +2405,134 @@ body {
   <main id="screen-title" class="screen">
     <section class="title-card">
       <div class="title-hero">
+        <div class="hero-emblem" aria-hidden="true">
+          <div class="emblem-piece emblem-left">飛</div>
+          <div class="emblem-piece emblem-center">王</div>
+          <div class="emblem-piece emblem-right">角</div>
+        </div>
+        <div class="hero-kicker">INITIAL SETUP × DECK BUILDING</div>
         <h2>駒山将棋</h2>
-        <p>王将＋選んだ5枚で陣形を組み、駒山からの引きで戦うアレンジ将棋</p>
+        <p class="hero-lead">王将＋選んだ<strong>5枚</strong>を秘密配置。<br class="sp-only" />残りの<strong>「駒山」</strong>からの引きで戦う新感覚将棋</p>
+        <div id="title-stats-pill" class="stats-pill hidden"></div>
       </div>
 
-      <div class="rules-box">
-        <h3>基本ルール</h3>
-        <ul>
-          <li>通常の将棋の駒（王将＋19枚）と9×9盤面を使用します。</li>
-          <li>対局開始前、王将以外の19枚から<strong>好きな5枚</strong>を選び、残り14枚を自分の<strong>「駒山」</strong>に入れます。</li>
-          <li>王将と選んだ5枚（計6枚）を、自陣（手前3段以内）の好きなマスに秘密裏に配置します（初期配置でも二歩禁止）。</li>
-          <li><strong>準備フェーズ（双方の指定手数まで）</strong>は、自陣3段以内での移動・駒打ちのみ可能です。</li>
-          <li>自分の手番開始時に<strong>駒山からランダムに1枚</strong>が持ち駒に加わります（先手1手目はなし）。</li>
-          <li>取った相手の駒は持ち駒にならず、成りを解除して<strong>自分の駒山</strong>に加わります。</li>
-        </ul>
-      </div>
-
-      <div class="cpu-settings-grid">
-        <div class="setting-field">
-          <label for="select-human-side">あなたの手番（CPU戦）</label>
-          <select id="select-human-side">
-            <option value="S" selected>先手（▲）</option>
-            <option value="G">後手（△）</option>
-            <option value="R">ランダム</option>
-          </select>
+      <!-- 3ステップ・ビジュアル説明 -->
+      <div class="steps-showcase">
+        <div class="step-card">
+          <div class="step-num">01</div>
+          <div class="step-visual" aria-hidden="true">
+            <span class="mini-koma">飛</span>
+            <span class="mini-koma">金</span>
+            <span class="mini-koma">銀</span>
+            <span class="mini-plus">＋</span>
+            <span class="mini-deck-pill">山14</span>
+          </div>
+          <h3>5枚選んで秘密配置</h3>
+          <p>王将と選んだ5枚を自陣3段に配置。残りの14枚は自分の<strong>駒山（山札）</strong>へ。</p>
         </div>
-        <div class="setting-field">
-          <label for="select-cpu-difficulty">CPUの強さ</label>
-          <select id="select-cpu-difficulty">
-            <option value="easy">よわい（初心者向け）</option>
-            <option value="normal" selected>ふつう（おすすめ）</option>
-            <option value="hard">つよい（本格思考）</option>
-          </select>
+        <div class="step-card">
+          <div class="step-num">02</div>
+          <div class="step-visual" aria-hidden="true">
+            <span class="mini-truce-bar">自陣3段限定 × 5手</span>
+          </div>
+          <h3>5手は準備フェーズ</h3>
+          <p>序盤5手はお互い自陣のみで陣形づくり。6手目から境界が解けて<strong>全面開戦</strong>！</p>
         </div>
-        <div class="setting-field">
-          <label for="select-cpu-style">CPUの初期デッキ</label>
-          <select id="select-cpu-style">
-            <option value="random" selected>おまかせ（最新メタ上位5種）</option>
-            <option value="defense">飛堅（飛金金銀銀・最強端穴熊）</option>
-            <option value="bishDef">角堅（角金金銀銀・飛堅キラー）</option>
-            <option value="strong">王道（飛角金金銀・片側飛角速攻）</option>
-            <option value="goldWall">金銀城（金金銀銀歩・大駒両隠し）</option>
-            <option value="pawnShield">歩銀圧縮（金銀歩×3・圧縮カウンター）</option>
-            <option value="allPawn">全歩（歩×5・ロマン超圧縮）</option>
-          </select>
+        <div class="step-card">
+          <div class="step-num">03</div>
+          <div class="step-visual" aria-hidden="true">
+            <span class="mini-deck-pill">山札</span>
+            <span class="mini-arrow">→</span>
+            <span class="mini-koma glow">角</span>
+          </div>
+          <h3>毎ターン駒山ドロー</h3>
+          <p>手番ごとに駒山から1枚持ち駒へ。取った敵の駒も成りを解いて<strong>自分の駒山</strong>へ！</p>
         </div>
       </div>
 
-      <div class="settings-row">
-        <div>
-          <label for="input-truce-turns">準備フェーズ（自陣限定ターン数）</label>
-          <span class="settings-desc">お互いこの手数までは自陣3段以内でのみ移動・駒打ち可能（初期設定：5手）</span>
-        </div>
-        <div class="truce-control">
-          <input id="input-truce-turns" type="number" min="0" max="10" value="5" />
-          <span>手まで</span>
+      <!-- クイック難易度セレクト -->
+      <div class="quick-diff-bar">
+        <span class="quick-diff-label">CPUの強さ</span>
+        <div class="segmented-control" role="group" aria-label="CPUの強さ">
+          <button type="button" class="seg-btn" data-diff="easy">よわい</button>
+          <button type="button" class="seg-btn active" data-diff="normal">ふつう</button>
+          <button type="button" class="seg-btn" data-diff="hard">つよい</button>
         </div>
       </div>
 
+      <!-- メインアクション -->
       <div class="title-actions">
-        <button id="btn-start-cpu" class="btn btn-primary">CPUと対戦する（自分で初期配置）</button>
+        <div class="title-actions-main">
+          <button id="btn-start-cpu" class="btn btn-primary btn-hero">
+            <span class="btn-hero-main">CPUと対戦する</span>
+            <span class="btn-hero-sub">自分で5枚選んで秘密配置</span>
+          </button>
+          <button id="btn-open-tutorial" class="btn btn-emerald btn-hero">
+            <span id="tutorial-badge-new" class="badge-float">はじめての方へ</span>
+            <span class="btn-hero-main">チュートリアル</span>
+            <span class="btn-hero-sub">触ってわかる1分ガイド</span>
+          </button>
+        </div>
         <div class="title-actions-secondary">
-          <button id="btn-quick-cpu" class="btn">CPUとすぐ試遊（おすすめ自動配置）</button>
-          <button id="btn-start-setup" class="btn">2人で交互に対戦（オフライン）</button>
+          <button id="btn-quick-cpu" class="btn">
+            <span aria-hidden="true">⚡</span> CPUとすぐ試遊（おすすめ自動配置）
+          </button>
+          <button id="btn-start-setup" class="btn">
+            <span aria-hidden="true">👥</span> 2人で交互に対戦（オフライン）
+          </button>
         </div>
       </div>
+
+      <!-- 詳細設定（折りたたみ） -->
+      <details class="advanced-settings" id="advanced-settings">
+        <summary>
+          <span>詳細対局設定（手番・CPUデッキ傾向・準備手数）</span>
+          <span class="summary-hint" id="settings-summary-text">先手 / おまかせ / 準備5手</span>
+        </summary>
+        <div class="advanced-settings-body">
+          <div class="cpu-settings-grid">
+            <div class="setting-field">
+              <label for="select-human-side">あなたの手番（CPU戦）</label>
+              <select id="select-human-side">
+                <option value="S" selected>先手（▲）</option>
+                <option value="G">後手（△）</option>
+                <option value="R">ランダム</option>
+              </select>
+            </div>
+            <div class="setting-field">
+              <label for="select-cpu-difficulty">CPUの強さ</label>
+              <select id="select-cpu-difficulty">
+                <option value="easy">よわい（初心者向け）</option>
+                <option value="normal" selected>ふつう（おすすめ）</option>
+                <option value="hard">つよい（本格思考）</option>
+              </select>
+            </div>
+            <div class="setting-field">
+              <label for="select-cpu-style">CPUの初期デッキ</label>
+              <select id="select-cpu-style">
+                <option value="random" selected>おまかせ（最新メタ上位5種）</option>
+                <option value="defense">飛堅（飛金金銀銀・最強端穴熊）</option>
+                <option value="bishDef">角堅（角金金銀銀・飛堅キラー）</option>
+                <option value="strong">王道（飛角金金銀・片側飛角速攻）</option>
+                <option value="goldWall">金銀城（金金銀銀歩・大駒両隠し）</option>
+                <option value="pawnShield">歩銀圧縮（金銀歩×3・圧縮カウンター）</option>
+                <option value="allPawn">全歩（歩×5・ロマン超圧縮）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="settings-row">
+            <div>
+              <label for="input-truce-turns">準備フェーズ（自陣限定ターン数）</label>
+              <span class="settings-desc">お互いこの手数までは自陣3段以内でのみ移動・駒打ち可能（初期設定：5手）</span>
+            </div>
+            <div class="truce-control">
+              <input id="input-truce-turns" type="number" min="0" max="10" value="5" />
+              <span>手まで</span>
+            </div>
+          </div>
+        </div>
+      </details>
     </section>
   </main>
 
@@ -1225,6 +2540,7 @@ body {
   <main id="screen-curtain" class="screen hidden">
     <section class="curtain-card">
       <div id="curtain-badge" class="curtain-badge">初期配置フェーズ</div>
+      <div class="curtain-crest" aria-hidden="true">秘</div>
       <h2 id="curtain-title">先手（▲）の配置準備</h2>
       <p id="curtain-desc">後手の方は画面を見ないようにしてください。準備ができたら下のボタンを押してください。</p>
       <button id="btn-curtain-go" class="btn btn-primary">配置画面を開く</button>
@@ -1236,15 +2552,15 @@ body {
     <div class="setup-header">
       <div>
         <h2 id="setup-title">先手（▲）の初期選択・配置</h2>
-        <div id="setup-subtitle" style="font-size:0.85rem;color:var(--text-muted);">
+        <div id="setup-subtitle" class="setup-subtitle">
           王将以外の19枚から5枚を選び、王将と合わせた6枚を自陣3段以内に配置してください。
         </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button id="btn-setup-smart-place" class="btn btn-sm">おすすめ配置</button>
-        <button id="btn-setup-random-place" class="btn btn-sm">ランダム配置</button>
-        <button id="btn-setup-clear-board" class="btn btn-sm">盤面をリセット</button>
-        <button id="btn-setup-confirm" class="btn btn-primary" disabled>この配置で確定</button>
+      <div class="setup-header-actions">
+        <button id="btn-setup-smart-place" class="btn btn-sm">✨ おすすめ配置</button>
+        <button id="btn-setup-random-place" class="btn btn-sm">🎲 ランダム配置</button>
+        <button id="btn-setup-clear-board" class="btn btn-sm">リセット</button>
+        <button id="btn-setup-confirm" class="btn btn-primary" disabled>この配置で開戦！</button>
       </div>
     </div>
 
@@ -1252,22 +2568,23 @@ body {
       <div class="panel-card">
         <div class="panel-title">
           <span>① 初期5枚を選ぶ</span>
-          <span id="setup-select-count">0 / 5 枚</span>
+          <span id="setup-select-count" class="count-pill">0 / 5 枚</span>
         </div>
+        <div class="preset-label">人気デッキプリセット</div>
         <div class="preset-row">
-          <button class="btn btn-sm" data-preset="defense" title="飛・金・金・銀・銀（Tier S 1位・最強端穴熊）">飛堅</button>
-          <button class="btn btn-sm" data-preset="bishDef" title="角・金・金・銀・銀（Tier S 2位・飛堅キラー）">角堅</button>
-          <button class="btn btn-sm" data-preset="strong" title="飛・角・金・金・銀（Tier S 3位・片側飛角速攻）">王道</button>
-          <button class="btn btn-sm" data-preset="goldWall" title="金・金・銀・銀・歩（Tier A・大駒両隠し）">金銀城</button>
-          <button class="btn btn-sm" data-preset="pawnShield" title="金・銀・歩×3（Tier A・圧縮カウンター）">歩銀圧縮</button>
-          <button class="btn btn-sm" data-preset="allPawn" title="歩×5（ロマン超圧縮）">全歩</button>
-          <button class="btn btn-sm" data-preset="random5" title="ランダムに5枚を選択">ランダム5枚</button>
+          <button class="btn btn-sm preset-btn" data-preset="defense" title="飛・金・金・銀・銀（Tier S 1位・最強端穴熊）">飛堅</button>
+          <button class="btn btn-sm preset-btn" data-preset="bishDef" title="角・金・金・銀・銀（Tier S 2位・飛堅キラー）">角堅</button>
+          <button class="btn btn-sm preset-btn" data-preset="strong" title="飛・角・金・金・銀（Tier S 3位・片側飛角速攻）">王道</button>
+          <button class="btn btn-sm preset-btn" data-preset="goldWall" title="金・金・銀・銀・歩（Tier A・大駒両隠し）">金銀城</button>
+          <button class="btn btn-sm preset-btn" data-preset="pawnShield" title="金・銀・歩×3（Tier A・圧縮カウンター）">歩銀圧縮</button>
+          <button class="btn btn-sm preset-btn" data-preset="allPawn" title="歩×5（ロマン超圧縮）">全歩</button>
+          <button class="btn btn-sm preset-btn" data-preset="random5" title="ランダムに5枚を選択">ランダム</button>
         </div>
         <div id="setup-pool-grid" class="pool-grid"></div>
 
-        <div class="panel-title" style="margin-top:8px;">
-          <span>② 盤面に置く駒（クリックして自陣へ）</span>
-          <span id="setup-placed-count">0 / 6 枚</span>
+        <div class="panel-title" style="margin-top:10px;">
+          <span>② 盤面に置く駒（選択して自陣へ）</span>
+          <span id="setup-placed-count" class="count-pill">0 / 6 枚</span>
         </div>
         <div id="setup-tray" class="placement-tray"></div>
 
@@ -1282,7 +2599,7 @@ body {
             <div id="setup-right-coords" class="board-right-coords"></div>
           </div>
         </div>
-        <div id="setup-board-hint" style="font-size:0.82rem;color:var(--text-muted);text-align:center;">
+        <div id="setup-board-hint" class="setup-board-hint">
           ※ 明るい3段が自陣です（同じ筋に歩は1枚まで）。配置済みの駒をクリックすると手元に戻せます。
         </div>
       </div>
@@ -1293,9 +2610,9 @@ body {
   <main id="screen-match" class="screen hidden">
     <div class="match-status-bar">
       <div class="turn-badge">
-        <span class="turn-dot"></span>
+        <span id="turn-dot" class="turn-dot"></span>
         <span id="match-turn-text">先手（▲）の手番</span>
-        <span id="match-ply-text" style="font-size:0.85rem;color:var(--text-muted);font-weight:500;">(1手目)</span>
+        <span id="match-ply-text" class="match-ply-text">(1手目)</span>
         <span id="cpu-thinking-pill" class="cpu-thinking-pill hidden">CPU思考中...</span>
       </div>
       <div id="match-phase-pill" class="phase-pill truce">準備フェーズ</div>
@@ -1308,8 +2625,14 @@ body {
       <aside class="side-column">
         <div id="card-player-top" class="player-card">
           <div class="player-card-head">
-            <span id="label-player-top" class="player-name">△ 後手</span>
-            <button id="btn-deck-top" class="deck-btn">駒山 14枚</button>
+            <div class="player-identity">
+              <span id="label-player-top" class="player-name">△ 後手</span>
+              <span id="deck-tag-top" class="player-deck-tag"></span>
+            </div>
+            <button id="btn-deck-top" class="deck-btn" title="駒山の残り内訳を確認">
+              <span class="deck-stack-icon" aria-hidden="true"><span></span><span></span></span>
+              <span class="deck-btn-text">駒山 <strong id="deck-count-top">14</strong></span>
+            </button>
           </div>
           <div class="hand-label">持ち駒（公開）</div>
           <div id="hand-top" class="hand-grid"></div>
@@ -1318,7 +2641,7 @@ body {
         <div class="history-card">
           <div class="panel-title">
             <span>棋譜ログ</span>
-            <span id="history-count" style="font-size:0.78rem;color:var(--text-muted);">0手</span>
+            <span id="history-count" class="history-count">0手</span>
           </div>
           <div id="history-list" class="history-list"></div>
         </div>
@@ -1326,17 +2649,27 @@ body {
 
       <!-- 中央：将棋盤 -->
       <section class="board-center-col">
-        <div class="board-frame">
-          <div id="match-top-coords" class="board-top-coords"></div>
-          <div class="board-middle">
-            <div id="match-board" class="shogi-grid"></div>
-            <div id="match-right-coords" class="board-right-coords"></div>
+        <div class="board-stage">
+          <div class="board-frame" id="match-board-frame">
+            <div id="match-top-coords" class="board-top-coords"></div>
+            <div class="board-middle">
+              <div id="match-board" class="shogi-grid"></div>
+              <div id="match-right-coords" class="board-right-coords"></div>
+            </div>
+          </div>
+          <!-- ドロー演出ポップアップ -->
+          <div id="draw-toast" class="draw-toast hidden" aria-live="polite">
+            <div class="draw-toast-koma" id="draw-toast-koma">飛</div>
+            <div class="draw-toast-body">
+              <div class="draw-toast-kicker" id="draw-toast-who">駒山ドロー</div>
+              <div class="draw-toast-name" id="draw-toast-name">飛車を獲得！</div>
+            </div>
           </div>
         </div>
 
         <div class="board-controls">
-          <button id="btn-undo" class="btn btn-sm" disabled>待った（1手戻す）</button>
-          <button id="btn-flip" class="btn btn-sm">盤面反転</button>
+          <button id="btn-undo" class="btn btn-sm" disabled>↩ 待った</button>
+          <button id="btn-flip" class="btn btn-sm">⇅ 盤面反転</button>
           <button id="btn-resign" class="btn btn-sm btn-danger">投了</button>
           <button id="btn-new-game" class="btn btn-sm">最初から</button>
         </div>
@@ -1346,20 +2679,60 @@ body {
       <aside class="side-column">
         <div id="card-player-bottom" class="player-card">
           <div class="player-card-head">
-            <span id="label-player-bottom" class="player-name">▲ 先手</span>
-            <button id="btn-deck-bottom" class="deck-btn">駒山 14枚</button>
+            <div class="player-identity">
+              <span id="label-player-bottom" class="player-name">▲ 先手</span>
+              <span id="deck-tag-bottom" class="player-deck-tag"></span>
+            </div>
+            <button id="btn-deck-bottom" class="deck-btn" title="駒山の残り内訳を確認">
+              <span class="deck-stack-icon" aria-hidden="true"><span></span><span></span></span>
+              <span class="deck-btn-text">駒山 <strong id="deck-count-bottom">14</strong></span>
+            </button>
           </div>
           <div class="hand-label">持ち駒（公開）</div>
           <div id="hand-bottom" class="hand-grid"></div>
         </div>
 
         <div class="panel-card rule-note-card">
-          <div class="panel-title"><span>現在のルールメモ</span></div>
-          <div id="match-rule-note" style="font-size:0.82rem;color:var(--text-muted);display:grid;gap:6px;"></div>
+          <div class="panel-title"><span>ルール早見表</span></div>
+          <div id="match-rule-note" class="rule-note-body"></div>
         </div>
       </aside>
     </div>
   </main>
+
+  <!-- カットイン演出（対局開始・全面開戦・王手） -->
+  <div id="cutin-overlay" class="cutin-overlay hidden" aria-hidden="true">
+    <div id="cutin-band" class="cutin-band">
+      <div id="cutin-sub" class="cutin-sub">MATCH START</div>
+      <div id="cutin-main" class="cutin-main">対局開始 ― 陣形公開</div>
+    </div>
+  </div>
+
+  <!-- 勝利紙吹雪コンテナ -->
+  <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
+
+  <!-- インタラクティブ・チュートリアルモーダル -->
+  <div id="modal-tutorial" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tut-title">
+    <div class="modal-card modal-tutorial-card">
+      <div class="tut-header">
+        <div class="tut-badge">はじめての駒山将棋</div>
+        <button id="btn-tut-close" class="tut-close-btn" aria-label="チュートリアルを閉じる">✕</button>
+      </div>
+      <div class="tut-progress">
+        <div id="tut-progress-bar" class="tut-progress-bar"></div>
+      </div>
+      <div id="tut-step-indicator" class="tut-step-indicator">ステップ 1 / 5</div>
+      <h3 id="tut-title" class="tut-title">タイトル</h3>
+      <div id="tut-body" class="tut-body"></div>
+      <div id="tut-stage" class="tut-stage"></div>
+      <div id="tut-feedback" class="tut-feedback hidden"></div>
+      <div class="tut-footer">
+        <button id="btn-tut-prev" class="btn btn-sm">← 前へ</button>
+        <div id="tut-dots" class="tut-dots"></div>
+        <button id="btn-tut-next" class="btn btn-primary btn-sm">次へ →</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 成り選択モーダル -->
   <div id="modal-promote" class="modal-backdrop hidden">
@@ -1386,7 +2759,7 @@ body {
   <div id="modal-deck" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3 id="deck-modal-title">駒山の残り</h3>
-      <p>順番はランダムです（枚数のみ確認できます）。</p>
+      <p>順番はランダムです（残り枚数の内訳を確認できます）。</p>
       <div id="deck-modal-grid" class="deck-modal-grid"></div>
       <div class="modal-actions">
         <button id="btn-deck-close" class="btn btn-primary">閉じる</button>
@@ -1394,11 +2767,27 @@ body {
     </div>
   </div>
 
-  <!-- 終局モーダル -->
+  <!-- 終局モーダル（戦績＆SNSシェア付き） -->
   <div id="modal-gameover" class="modal-backdrop hidden">
-    <div class="modal-card">
+    <div class="modal-card modal-gameover-card">
+      <div id="gameover-badge" class="gameover-badge">VICTORY</div>
       <h3 id="gameover-title">対局終了</h3>
       <p id="gameover-desc"></p>
+
+      <div id="gameover-summary" class="gameover-summary"></div>
+
+      <div class="share-box">
+        <div class="share-box-title">対局結果をシェアしよう！</div>
+        <div class="share-actions">
+          <button id="btn-share-x" class="btn btn-x">
+            <span aria-hidden="true">𝕏</span> ポストでシェア
+          </button>
+          <button id="btn-copy-result" class="btn btn-sm">📋 結果をコピー</button>
+          <button id="btn-copy-kifu" class="btn btn-sm">📝 棋譜をコピー</button>
+        </div>
+        <div id="share-toast" class="share-toast hidden">コピーしました！</div>
+      </div>
+
       <div class="modal-actions">
         <button id="btn-gameover-rematch" class="btn btn-primary">もう一度配置から対戦</button>
         <button id="btn-gameover-close" class="btn">盤面を見る</button>
@@ -4240,10 +5629,188 @@ body {
   const E = window.DeckShogiEngine;
   const AI = window.DeckShogiAI;
 
-  // App Settings & Mode
+  const GAME_URL = 'https://onoryaku.github.io/super-shogi/';
+  const STORAGE_KEYS = {
+    sound: 'komayama_sound_on',
+    tutDone: 'komayama_tutorial_done',
+    stats: 'komayama_cpu_stats',
+  };
+
+  // --- Storage Helpers (safe in file:// / private mode) ---
+  function loadStorage(key, fallback) {
+    try {
+      const v = window.localStorage.getItem(key);
+      return v === null ? fallback : v;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function saveStorage(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (e) {
+      // Ignore storage quota / security errors
+    }
+  }
+
+  function loadCpuStats() {
+    try {
+      const raw = loadStorage(STORAGE_KEYS.stats, '');
+      if (!raw) return { wins: 0, losses: 0 };
+      const parsed = JSON.parse(raw);
+      return {
+        wins: Number(parsed.wins) || 0,
+        losses: Number(parsed.losses) || 0,
+      };
+    } catch (e) {
+      return { wins: 0, losses: 0 };
+    }
+  }
+
+  function recordCpuResult(humanWon) {
+    const st = loadCpuStats();
+    if (humanWon) st.wins += 1;
+    else st.losses += 1;
+    saveStorage(STORAGE_KEYS.stats, JSON.stringify(st));
+    renderTitleStats();
+  }
+
+  // --- Web Audio API Sound Effects (Zero external assets) ---
+  const SoundFX = (function () {
+    let enabled = loadStorage(STORAGE_KEYS.sound, '1') !== '0';
+    let ctx = null;
+
+    function getCtx() {
+      if (!enabled) return null;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!ctx) {
+        ctx = new AudioCtx();
+      }
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(function () {});
+      }
+      return ctx;
+    }
+
+    function playNoiseBurst(audioCtx, time, duration, filterFreq, q, gainPeak) {
+      const sampleRate = audioCtx.sampleRate;
+      const frameCount = Math.max(1, Math.floor(sampleRate * duration));
+      const buffer = audioCtx.createBuffer(1, frameCount, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < frameCount; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (frameCount * 0.28));
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(filterFreq, time);
+      filter.Q.setValueAtTime(q, time);
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(gainPeak, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      src.start(time);
+      src.stop(time + duration);
+    }
+
+    function playTone(audioCtx, time, freqStart, freqEnd, duration, type, gainPeak) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type || 'triangle';
+      osc.frequency.setValueAtTime(freqStart, time);
+      if (freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), time + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.linearRampToValueAtTime(gainPeak, time + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0008, time + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(time);
+      osc.stop(time + duration + 0.02);
+    }
+
+    return {
+      isEnabled: function () {
+        return enabled;
+      },
+      toggle: function () {
+        enabled = !enabled;
+        saveStorage(STORAGE_KEYS.sound, enabled ? '1' : '0');
+        if (enabled) this.play('click');
+        return enabled;
+      },
+      play: function (kind) {
+        const c = getCtx();
+        if (!c) return;
+        const now = c.currentTime;
+        try {
+          if (kind === 'move') {
+            // Crisp wooden shogi piece snap ("pachin")
+            playNoiseBurst(c, now, 0.055, 1650, 2.2, 0.36);
+            playTone(c, now, 420, 145, 0.065, 'triangle', 0.24);
+          } else if (kind === 'drop') {
+            playNoiseBurst(c, now, 0.05, 1950, 2.5, 0.32);
+            playTone(c, now, 520, 190, 0.06, 'triangle', 0.2);
+          } else if (kind === 'capture') {
+            // Heavier resonant capture impact
+            playNoiseBurst(c, now, 0.08, 1300, 1.8, 0.48);
+            playTone(c, now, 280, 92, 0.095, 'triangle', 0.34);
+            playTone(c, now + 0.015, 760, 320, 0.07, 'sine', 0.14);
+          } else if (kind === 'draw') {
+            // Deck shuffle whisper + crisp chime
+            playNoiseBurst(c, now, 0.06, 3200, 1.4, 0.12);
+            playTone(c, now + 0.03, 660, 660, 0.14, 'sine', 0.1);
+            playTone(c, now + 0.085, 988, 988, 0.18, 'sine', 0.11);
+          } else if (kind === 'promote') {
+            playTone(c, now, 523.25, 523.25, 0.12, 'triangle', 0.15);
+            playTone(c, now + 0.07, 659.25, 659.25, 0.14, 'triangle', 0.16);
+            playTone(c, now + 0.14, 1046.5, 1046.5, 0.24, 'sine', 0.18);
+          } else if (kind === 'check') {
+            // Sharp wooden clack + urgent high bell
+            playNoiseBurst(c, now, 0.05, 2400, 3.0, 0.3);
+            playTone(c, now, 880, 840, 0.18, 'sawtooth', 0.09);
+            playTone(c, now + 0.11, 1174, 1120, 0.22, 'triangle', 0.12);
+          } else if (kind === 'open') {
+            // Taiko drum boom for full battle start
+            playTone(c, now, 135, 52, 0.38, 'sine', 0.42);
+            playNoiseBurst(c, now, 0.14, 420, 1.2, 0.28);
+            playTone(c, now + 0.12, 440, 660, 0.26, 'triangle', 0.12);
+          } else if (kind === 'win') {
+            // Japanese pentatonic victory fanfare
+            const notes = [523.25, 587.33, 659.25, 783.99, 1046.5];
+            notes.forEach(function (freq, idx) {
+              playTone(c, now + idx * 0.09, freq, freq, 0.28, 'triangle', 0.16);
+            });
+          } else if (kind === 'lose') {
+            const notes = [440, 392, 329.63, 261.63];
+            notes.forEach(function (freq, idx) {
+              playTone(c, now + idx * 0.12, freq, freq, 0.3, 'sine', 0.12);
+            });
+          } else if (kind === 'click') {
+            playNoiseBurst(c, now, 0.028, 2200, 2.2, 0.14);
+            playTone(c, now, 540, 340, 0.03, 'triangle', 0.08);
+          }
+        } catch (err) {
+          // AudioContext edge cases should never block gameplay
+        }
+      },
+    };
+  })();
+
+  // --- App Settings & Mode ---
   let gameMode = 'cpu'; // 'cpu' | 'local'
-  let humanPlayer = E.SENTE; // used in 'cpu' mode
-  let cpuDifficulty = 'normal'; // 'easy' | 'normal' | 'hard'
+  let humanPlayer = E.SENTE;
+  let cpuDifficulty = 'normal';
   let cpuDeckStyle = 'random';
   let truceTurnsSetting = 5;
 
@@ -4253,19 +5820,24 @@ body {
 
   // Working setup state for current player
   let setupSelectedCounts = createZeroPool();
-  let setupTrayItems = []; // [{ id, type, placed: {r, c} | null }]
+  let setupTrayItems = [];
   let selectedTrayId = null;
 
-  // Match state
+  // Match state & animation guards
   let currentScreen = 'title';
   let gameState = null;
   let undoStack = [];
-  let flipped = false; // false: Sente bottom, true: Gote bottom
-  let selectedBoardSquare = null; // { r, c }
-  let selectedHandType = null; // 'FU' | ...
-  let pendingPromotion = null; // { from, to, piece }
+  let flipped = false;
+  let selectedBoardSquare = null;
+  let selectedHandType = null;
+  let pendingPromotion = null;
   let cpuTimerId = null;
   let cpuThinking = false;
+  let lastAnimatedPly = -1;
+  let drawToastTimer = null;
+  let cutinTimer = null;
+  let matchDeckLabels = { S: '', G: '' };
+  let lastMatchRecorded = false;
 
   // DOM References
   const screens = {
@@ -4276,11 +5848,14 @@ body {
   };
 
   const btnBackTitle = document.getElementById('btn-back-title');
+  const btnSoundToggle = document.getElementById('btn-sound-toggle');
+  const soundIconEl = document.getElementById('sound-icon');
   const inputTruceTurns = document.getElementById('input-truce-turns');
   const selectHumanSide = document.getElementById('select-human-side');
   const selectCpuDifficulty = document.getElementById('select-cpu-difficulty');
   const selectCpuStyle = document.getElementById('select-cpu-style');
   const cpuThinkingPill = document.getElementById('cpu-thinking-pill');
+  const settingsSummaryText = document.getElementById('settings-summary-text');
 
   // --- Helpers ---
   function createZeroPool() {
@@ -4299,6 +5874,79 @@ body {
       cpuTimerId = null;
     }
     cpuThinking = false;
+  }
+
+  function detectDeckNameFromPlacements(placements) {
+    if (!placements || placements.length === 0) return 'オリジナル';
+    const counts = createZeroPool();
+    const list = [];
+    placements.forEach(function (p) {
+      if (p.type !== 'OU') {
+        counts[p.type] = (counts[p.type] || 0) + 1;
+        list.push(p.type);
+      }
+    });
+    if (counts.HI === 1 && counts.KI === 2 && counts.GI === 2) return '飛堅';
+    if (counts.KA === 1 && counts.KI === 2 && counts.GI === 2) return '角堅';
+    if (counts.HI === 1 && counts.KA === 1 && counts.KI === 2 && counts.GI === 1) return '王道';
+    if (counts.KI === 2 && counts.GI === 2 && counts.FU === 1) return '金銀城';
+    if (counts.KI === 1 && counts.GI === 1 && counts.FU === 3) return '歩銀圧縮';
+    if (counts.FU === 5) return '全歩ロマン';
+
+    const summary = [];
+    E.PIECE_ORDER.forEach(function (t) {
+      if (counts[t] > 0) {
+        summary.push(E.PIECE_INFO[t].name + (counts[t] > 1 ? counts[t] : ''));
+      }
+    });
+    return 'オリジナル(' + summary.join('') + ')';
+  }
+
+  function updateSoundButtonUI() {
+    const on = SoundFX.isEnabled();
+    soundIconEl.textContent = on ? '🔊' : '🔇';
+    btnSoundToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btnSoundToggle.title = on ? '効果音：ON（クリックで消音）' : '効果音：OFF（クリックでオン）';
+  }
+
+  function updateSettingsSummaryUI() {
+    const sideText = selectHumanSide.value === 'G' ? '後手' : selectHumanSide.value === 'R' ? 'ランダム' : '先手';
+    const styleMap = {
+      random: 'おまかせ',
+      defense: '飛堅',
+      bishDef: '角堅',
+      strong: '王道',
+      goldWall: '金銀城',
+      pawnShield: '歩銀圧縮',
+      allPawn: '全歩',
+    };
+    const styleText = styleMap[selectCpuStyle.value] || 'おまかせ';
+    const truceVal = Math.max(0, Math.min(10, parseInt(inputTruceTurns.value, 10) || 0));
+    settingsSummaryText.textContent = sideText + ' / CPU:' + styleText + ' / 準備' + truceVal + '手';
+
+    // Sync segmented difficulty buttons
+    document.querySelectorAll('.seg-btn[data-diff]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-diff') === selectCpuDifficulty.value);
+    });
+  }
+
+  function renderTitleStats() {
+    const st = loadCpuStats();
+    const total = st.wins + st.losses;
+    const pill = document.getElementById('title-stats-pill');
+    if (total > 0) {
+      const rate = Math.round((st.wins / total) * 100);
+      pill.textContent = 'CPU戦 通算成績：' + st.wins + '勝 ' + st.losses + '敗（勝率 ' + rate + '%）';
+      pill.classList.remove('hidden');
+    } else {
+      pill.classList.add('hidden');
+    }
+
+    const tutDone = loadStorage(STORAGE_KEYS.tutDone, '0') === '1';
+    const badge = document.getElementById('tutorial-badge-new');
+    if (badge) {
+      badge.classList.toggle('hidden', tutDone);
+    }
   }
 
   function readTitleSettings() {
@@ -4332,13 +5980,92 @@ body {
     currentScreen = name;
     if (name !== 'match') {
       cancelCpuTimer();
+      hideDrawToast();
     }
     Object.keys(screens).forEach(function (k) {
       screens[k].classList.toggle('hidden', k !== name);
     });
     btnBackTitle.classList.toggle('hidden', name === 'title');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  // --- Visual FX: Cut-in, Draw Toast, Confetti ---
+  function showCutIn(subText, mainText, variant) {
+    const overlay = document.getElementById('cutin-overlay');
+    const band = document.getElementById('cutin-band');
+    document.getElementById('cutin-sub').textContent = subText;
+    document.getElementById('cutin-main').textContent = mainText;
+
+    if (cutinTimer) {
+      clearTimeout(cutinTimer);
+      cutinTimer = null;
+    }
+
+    band.className = 'cutin-band' + (variant ? ' cutin-' + variant : '');
+    overlay.classList.add('hidden');
+    // Force reflow to restart animation cleanly
+    void band.offsetWidth;
+    overlay.classList.remove('hidden');
+
+    const duration = variant === 'check' ? 980 : 1380;
+    cutinTimer = setTimeout(function () {
+      overlay.classList.add('hidden');
+      cutinTimer = null;
+    }, duration);
+  }
+
+  function showDrawToast(player, pieceType) {
+    const toast = document.getElementById('draw-toast');
+    if (!pieceType) return;
+    if (drawToastTimer) {
+      clearTimeout(drawToastTimer);
+      drawToastTimer = null;
+    }
+    const info = E.PIECE_INFO[pieceType];
+    document.getElementById('draw-toast-koma').textContent = info.name;
+    document.getElementById('draw-toast-who').textContent = getPlayerDisplayName(player) + ' の駒山ドロー';
+    document.getElementById('draw-toast-name').textContent = '【' + info.fullName + '】を獲得！';
+
+    toast.classList.add('hidden');
+    void toast.offsetWidth;
+    toast.classList.remove('hidden');
+
+    drawToastTimer = setTimeout(function () {
+      toast.classList.add('hidden');
+      drawToastTimer = null;
+    }, 2400);
+  }
+
+  function hideDrawToast() {
+    const toast = document.getElementById('draw-toast');
+    if (drawToastTimer) {
+      clearTimeout(drawToastTimer);
+      drawToastTimer = null;
+    }
+    if (toast) toast.classList.add('hidden');
+  }
+
+  function launchConfetti() {
+    const layer = document.getElementById('confetti-layer');
+    layer.innerHTML = '';
+    const colors = ['#f6cf7c', '#dca648', '#ff6b6b', '#52d195', '#fff4d1', '#e8a43b'];
+    for (let i = 0; i < 42; i++) {
+      const piece = document.createElement('div');
+      piece.className = 'confetti-piece';
+      piece.style.left = Math.random() * 100 + 'vw';
+      piece.style.background = colors[i % colors.length];
+      piece.style.animationDuration = (2.1 + Math.random() * 1.7) + 's';
+      piece.style.animationDelay = (Math.random() * 0.55) + 's';
+      piece.style.width = (7 + Math.random() * 6) + 'px';
+      piece.style.height = (11 + Math.random() * 8) + 'px';
+      layer.appendChild(piece);
+    }
+    setTimeout(function () {
+      layer.innerHTML = '';
+    }, 4400);
+  }
+
+  // --- Setup Helpers ---
   function getSelectedFiveList() {
     const list = [];
     E.PIECE_ORDER.forEach(function (t) {
@@ -4463,6 +6190,7 @@ body {
       };
     });
     selectedTrayId = null;
+    SoundFX.play('drop');
     renderSetup();
   }
 
@@ -4481,6 +6209,7 @@ body {
       };
     });
     selectedTrayId = null;
+    SoundFX.play('drop');
     renderSetup();
   }
 
@@ -4501,6 +6230,10 @@ body {
     }
   }
 
+  function isStarCorner(vr, vc) {
+    return (vr === 2 || vr === 5) && (vc === 2 || vc === 5);
+  }
+
   function renderSetup() {
     const isSente = setupPlayer === E.SENTE;
     const viewFlipped = !isSente;
@@ -4509,7 +6242,7 @@ body {
       document.getElementById('setup-title').textContent =
         'あなたの初期選択・配置（' + (isSente ? '先手 ▲' : '後手 △') + '）';
       document.getElementById('setup-subtitle').textContent =
-        '王将と選んだ5枚を自陣3段以内に配置してください。確定するとCPUの配置も公開され、すぐに対局が始まります。';
+        '王将と選んだ5枚を自陣3段以内に配置してください。確定するとCPUの配置も一斉公開されます。';
     } else {
       document.getElementById('setup-title').textContent = isSente
         ? '先手（▲）の初期選択・配置'
@@ -4542,6 +6275,7 @@ body {
       btnMinus.disabled = cur <= 0;
       btnMinus.addEventListener('click', function () {
         setupSelectedCounts[t] -= 1;
+        SoundFX.play('click');
         syncTrayWithSelection();
         renderSetup();
       });
@@ -4555,6 +6289,7 @@ body {
       btnPlus.disabled = cur >= maxCount || selectedFive.length >= 5;
       btnPlus.addEventListener('click', function () {
         setupSelectedCounts[t] += 1;
+        SoundFX.play('click');
         syncTrayWithSelection();
         renderSetup();
       });
@@ -4581,6 +6316,7 @@ body {
       chip.textContent = it.type === 'OU' && !isSente ? '玉' : E.PIECE_INFO[it.type].name;
       chip.title = it.placed ? '配置済み（盤面の駒をクリックで戻せます）' : 'クリックして盤面の自陣に配置';
       chip.addEventListener('click', function () {
+        SoundFX.play('click');
         if (it.placed) {
           it.placed = null;
           selectedTrayId = it.id;
@@ -4642,6 +6378,7 @@ body {
         const c = viewFlipped ? 8 - vc : vc;
         const cell = document.createElement('div');
         cell.className = 'cell';
+        if (isStarCorner(vr, vc)) cell.classList.add('star-br');
 
         const isOwn = E.isOwnTerritory(setupPlayer, r);
         cell.classList.add(isOwn ? 'territory-own' : 'territory-locked');
@@ -4673,6 +6410,7 @@ body {
           if (placedItem) {
             placedItem.placed = null;
             selectedTrayId = placedItem.id;
+            SoundFX.play('click');
             renderSetup();
             return;
           }
@@ -4689,6 +6427,7 @@ body {
             active.placed = { r: r, c: c };
             const nextUnplaced = setupTrayItems.find(function (it) { return !it.placed; });
             selectedTrayId = nextUnplaced ? nextUnplaced.id : null;
+            SoundFX.play('move');
             renderSetup();
           }
         });
@@ -4724,6 +6463,7 @@ body {
 
     if (setupPlayer === E.SENTE) {
       sentePlacements = placements;
+      SoundFX.play('click');
       openCurtainFor(E.GOTE);
     } else {
       gotePlacements = placements;
@@ -4737,14 +6477,22 @@ body {
     gameState = E.createGame(sentePlacements, gotePlacements, {
       truceTurns: truceTurnsSetting,
     });
+    matchDeckLabels = {
+      S: detectDeckNameFromPlacements(sentePlacements),
+      G: detectDeckNameFromPlacements(gotePlacements),
+    };
     undoStack = [];
-    // In CPU mode, always place human's camp at bottom
+    lastAnimatedPly = 0;
+    lastMatchRecorded = false;
     flipped = gameMode === 'cpu' ? humanPlayer === E.GOTE : false;
     selectedBoardSquare = null;
     selectedHandType = null;
     pendingPromotion = null;
     showScreen('match');
     renderMatch();
+
+    SoundFX.play('open');
+    showCutIn('MATCH START', '対局開始 ― 陣形公開', '');
     scheduleCpuIfNeeded();
   }
 
@@ -4773,19 +6521,66 @@ body {
         return;
       }
       executeMove(mv);
-    }, 420);
+    }, 460);
   }
 
   function executeMove(move) {
-    undoStack.push(E.cloneState(gameState));
+    const prevState = E.cloneState(gameState);
+    const wasCapture = move.kind === 'move' && !!gameState.board[move.to.r][move.to.c];
+    undoStack.push(prevState);
     gameState = E.applyMove(gameState, move);
     clearSelection();
-    renderMatch();
-    if (gameState.winner) {
-      showGameOverModal();
+
+    const isFullBattleJustStarted =
+      gameState.truceTurns > 0 && gameState.ply === gameState.truceTurns * 2 + 1;
+    const isNowInCheck = !gameState.winner && E.isInCheck(gameState, gameState.turn);
+    const drewPiece = gameState.lastDraw && gameState.lastDraw.ply === gameState.ply && gameState.lastDraw.type;
+
+    // Sound effects choreography
+    if (move.promote) {
+      SoundFX.play('promote');
+    } else if (wasCapture) {
+      SoundFX.play('capture');
+    } else if (move.kind === 'drop') {
+      SoundFX.play('drop');
     } else {
-      scheduleCpuIfNeeded();
+      SoundFX.play('move');
     }
+
+    renderMatch();
+
+    if (gameState.winner) {
+      const humanWon = gameMode === 'cpu' ? gameState.winner === humanPlayer : true;
+      setTimeout(function () {
+        SoundFX.play(humanWon ? 'win' : 'lose');
+        if (humanWon) launchConfetti();
+        showGameOverModal();
+      }, 240);
+      return;
+    }
+
+    if (isFullBattleJustStarted) {
+      setTimeout(function () {
+        SoundFX.play('open');
+        showCutIn('FULL BATTLE', '全面開戦！', 'open');
+      }, 150);
+    } else if (isNowInCheck) {
+      setTimeout(function () {
+        SoundFX.play('check');
+        showCutIn('CHECK', '王手！', 'check');
+      }, 120);
+    }
+
+    if (drewPiece) {
+      setTimeout(function () {
+        if (!isFullBattleJustStarted && !isNowInCheck) {
+          SoundFX.play('draw');
+        }
+        showDrawToast(gameState.lastDraw.player, gameState.lastDraw.type);
+      }, 160);
+    }
+
+    scheduleCpuIfNeeded();
   }
 
   function renderMatch() {
@@ -4795,6 +6590,10 @@ body {
     const inTruce = E.isCurrentTurnInTruce(gameState);
     const playerTurnNum = E.getPlayerTurnNumber(gameState, turn);
     const cpuNow = isCpuTurn();
+    const shouldAnimateMove = gameState.ply !== lastAnimatedPly;
+    if (shouldAnimateMove) {
+      lastAnimatedPly = gameState.ply;
+    }
 
     // Status bar
     const turnName = getPlayerDisplayName(turn);
@@ -4808,12 +6607,12 @@ body {
     const phasePill = document.getElementById('match-phase-pill');
     if (gameState.truceTurns === 0 || !inTruce) {
       phasePill.className = 'phase-pill open';
-      phasePill.textContent = '全面開戦中（盤面全体で移動・駒打ち可）';
+      phasePill.textContent = '⚔ 全面開戦中（盤面全体OK）';
     } else {
       const remS = Math.max(0, gameState.truceTurns - gameState.playerTurnsCompleted.S);
       const remG = Math.max(0, gameState.truceTurns - gameState.playerTurnsCompleted.G);
       phasePill.className = 'phase-pill truce';
-      phasePill.textContent = '準備フェーズ（自陣3段限定）残り 先手' + remS + '手 / 後手' + remG + '手';
+      phasePill.textContent = '🛡 準備フェーズ（自陣限定）残り 先手' + remS + ' / 後手' + remG;
     }
 
     // Banners
@@ -4825,59 +6624,68 @@ body {
       b.className = 'banner banner-draw';
       const who = getPlayerDisplayName(gameState.lastDraw.player);
       if (gameState.lastDraw.type) {
-        b.textContent = '駒山ドロー：' + who + ' は【' + E.PIECE_INFO[gameState.lastDraw.type].fullName + '】を引いて持ち駒に加えました！';
+        b.textContent = '🎴 駒山ドロー：' + who + ' は【' + E.PIECE_INFO[gameState.lastDraw.type].fullName + '】を引いて持ち駒に加えました！';
       } else {
-        b.textContent = '駒山ドロー：' + who + ' の駒山は0枚のためドローなしです。';
+        b.textContent = '🎴 駒山ドロー：' + who + ' の駒山は0枚のためドローなしです。';
       }
       bannersEl.appendChild(b);
     } else if (gameState.ply === 1) {
       const b = document.createElement('div');
       b.className = 'banner banner-draw';
-      b.textContent = '対局開始！お互いの初期配置が公開されました（先手1手目はドローなし）。';
+      b.textContent = '対局開始！お互いの初期配置が一斉公開されました（先手1手目はドローなし）。';
       bannersEl.appendChild(b);
     }
 
     if (gameState.truceTurns > 0 && gameState.ply === gameState.truceTurns * 2 + 1) {
       const b = document.createElement('div');
       b.className = 'banner banner-danger';
-      b.textContent = '準備フェーズ終了！この手から全面開戦（敵陣への移動・駒打ち解禁）です！';
+      b.textContent = '⚔ 準備フェーズ終了！この手から全面開戦（敵陣への移動・駒打ち解禁）です！';
       bannersEl.appendChild(b);
     }
+
+    const activeCheck = !gameState.winner && E.isInCheck(gameState, turn);
+    const activeSightline = !gameState.winner && !activeCheck && inTruce && E.isKingInLineOfSight(gameState, turn);
 
     if (!gameState.winner) {
       const opp = E.opponentOf(turn);
       const oppInTruceNext = E.isPlayerInTruce(gameState, opp);
-      if (E.isInCheck(gameState, turn)) {
+      if (activeCheck) {
         const b = document.createElement('div');
         b.className = 'banner banner-danger';
         if (inTruce && !oppInTruceNext) {
-          b.textContent = '警告：次の相手ターンから全面開戦です！相手の駒の利きが王将に通っているため、この手で必ず回避してください！';
+          b.textContent = '⚠ 警告：次の相手ターンから全面開戦です！相手の利きが王将に通っているため、この手で必ず回避してください！';
         } else {
-          b.textContent = '王手がかかっています！王手を回避してください。';
+          b.textContent = '⚠ 王手がかかっています！王手を回避してください。';
         }
         bannersEl.appendChild(b);
-      } else if (inTruce && E.isKingInLineOfSight(gameState, turn)) {
+      } else if (activeSightline) {
         const b = document.createElement('div');
         b.className = 'banner banner-warn';
-        b.textContent = '注意：現在は準備フェーズですが、相手の飛車・角・香の利きが王将のラインに通っています（開戦までに回避推奨）。';
+        b.textContent = '💡 注意：相手の飛車・角・香のラインが王将に通っています（開戦前に回避推奨）。';
         bannersEl.appendChild(b);
       }
+    }
+
+    // Board frame check glow
+    const boardFrameEl = document.getElementById('match-board-frame');
+    if (boardFrameEl) {
+      boardFrameEl.classList.toggle('board-in-check', activeCheck);
     }
 
     // Side panels
     const topPlayer = flipped ? E.SENTE : E.GOTE;
     const bottomPlayer = flipped ? E.GOTE : E.SENTE;
-    renderPlayerPanel('top', topPlayer);
-    renderPlayerPanel('bottom', bottomPlayer);
+    renderPlayerPanel('top', topPlayer, shouldAnimateMove);
+    renderPlayerPanel('bottom', bottomPlayer, shouldAnimateMove);
 
     // Rule memo
     const ruleNote = document.getElementById('match-rule-note');
     ruleNote.innerHTML =
       '<div>・モード：<strong>' + (gameMode === 'cpu' ? 'CPU対戦' : '2人交互プレイ') + '</strong></div>' +
       '<div>・準備フェーズ：双方 <strong>' + gameState.truceTurns + '手目</strong> まで自陣3段限定</div>' +
-      '<div>・手番開始時：駒山からランダム1枚ドロー（先手1手目除く）</div>' +
-      '<div>・駒取り：取った駒は成りを解除して自分の駒山へ</div>' +
-      '<div>・駒山ボタンで残り枚数の内訳を確認できます</div>';
+      '<div>・毎ターン開始時：駒山からランダム1枚ドロー</div>' +
+      '<div>・取った敵駒：成りを解除して<strong>自分の駒山</strong>へ</div>' +
+      '<div>・右上の「駒山」ボタンで残り内訳を確認できます</div>';
 
     // Board
     renderCoords(
@@ -4908,15 +6716,13 @@ body {
       }
     }
 
-    const activeCheck = !gameState.winner && E.isInCheck(gameState, turn);
-    const activeSightline = !gameState.winner && !activeCheck && inTruce && E.isKingInLineOfSight(gameState, turn);
-
     for (let vr = 0; vr < 9; vr++) {
       for (let vc = 0; vc < 9; vc++) {
         const r = flipped ? 8 - vr : vr;
         const c = flipped ? 8 - vc : vc;
         const cell = document.createElement('div');
         cell.className = 'cell';
+        if (isStarCorner(vr, vc)) cell.classList.add('star-br');
 
         if (inTruce && !gameState.winner) {
           const own = E.isOwnTerritory(turn, r);
@@ -4926,9 +6732,10 @@ body {
           if (!isBottomSide && vr === 2) cell.classList.add('truce-border-bottom');
         }
 
+        const isLastMoveTo = !!(gameState.lastMove && gameState.lastMove.to.r === r && gameState.lastMove.to.c === c);
         if (gameState.lastMove) {
           const lm = gameState.lastMove;
-          if ((lm.to.r === r && lm.to.c === c) || (lm.from && lm.from.r === r && lm.from.c === c)) {
+          if (isLastMoveTo || (lm.from && lm.from.r === r && lm.from.c === c)) {
             cell.classList.add('last-move');
           }
         }
@@ -4953,11 +6760,17 @@ body {
         }
 
         if (piece) {
+          if (!cpuNow && !gameState.winner && piece.owner === turn) {
+            cell.classList.add('own-piece-hover');
+          }
           const pieceEl = document.createElement('div');
           pieceEl.className = 'piece';
           if (piece.promoted) pieceEl.classList.add('promoted');
           const facingDown = flipped ? piece.owner === E.SENTE : piece.owner === E.GOTE;
           if (facingDown) pieceEl.classList.add('gote-facing');
+          if (shouldAnimateMove && isLastMoveTo) {
+            pieceEl.classList.add(gameState.lastMove.promote ? 'piece-promote-flash' : 'piece-land');
+          }
           pieceEl.textContent = E.getPieceLabel(piece);
           cell.appendChild(pieceEl);
         }
@@ -4991,17 +6804,39 @@ body {
     document.getElementById('btn-resign').disabled = !!gameState.winner;
   }
 
-  function renderPlayerPanel(slot, player) {
+  function renderPlayerPanel(slot, player, shouldAnimateMove) {
     const isActive = !gameState.winner && gameState.turn === player;
     const isControllable = isActive && !(gameMode === 'cpu' && player !== humanPlayer);
     const card = document.getElementById('card-player-' + slot);
     card.classList.toggle('active-turn', isActive);
 
     document.getElementById('label-player-' + slot).textContent = getPlayerDisplayName(player);
+    const deckTagEl = document.getElementById('deck-tag-' + slot);
+    if (deckTagEl) {
+      deckTagEl.textContent = matchDeckLabels[player] ? '初期：' + matchDeckLabels[player] : '';
+    }
 
     const deckBtn = document.getElementById('btn-deck-' + slot);
-    deckBtn.textContent = '駒山 ' + gameState.decks[player].length + '枚';
+    const deckCountEl = document.getElementById('deck-count-' + slot);
+    if (deckCountEl) {
+      deckCountEl.textContent = gameState.decks[player].length;
+    }
+
+    const justDrewHere = !!(
+      gameState.lastDraw &&
+      gameState.lastDraw.ply === gameState.ply &&
+      gameState.lastDraw.player === player &&
+      gameState.lastDraw.type
+    );
+
+    if (shouldAnimateMove && justDrewHere) {
+      deckBtn.classList.remove('deck-shake');
+      void deckBtn.offsetWidth;
+      deckBtn.classList.add('deck-shake');
+    }
+
     deckBtn.onclick = function () {
+      SoundFX.play('click');
       openDeckModal(player);
     };
 
@@ -5017,11 +6852,18 @@ body {
         if (isControllable && selectedHandType === t) {
           btn.classList.add('selected');
         }
+        const isJustDrawnType = justDrewHere && gameState.lastDraw.type === t;
+        if (isJustDrawnType) {
+          btn.classList.add('just-drawn');
+        }
         btn.disabled = !isControllable;
-        btn.innerHTML = '<span class="hand-kanji">' + E.PIECE_INFO[t].name + '</span>' +
-          (hand[t] > 1 ? '<span class="hand-count">×' + hand[t] + '</span>' : '');
+        btn.innerHTML =
+          '<span class="hand-koma-chip">' + E.PIECE_INFO[t].name + '</span>' +
+          (hand[t] > 1 ? '<span class="hand-count">×' + hand[t] + '</span>' : '') +
+          (isJustDrawnType ? '<span class="hand-new-tag">NEW</span>' : '');
         btn.addEventListener('click', function () {
           if (!isControllable) return;
+          SoundFX.play('click');
           if (selectedHandType === t) {
             selectedHandType = null;
           } else {
@@ -5058,6 +6900,7 @@ body {
 
     const piece = gameState.board[r][c];
     if (piece && piece.owner === gameState.turn) {
+      SoundFX.play('click');
       if (selectedBoardSquare && selectedBoardSquare.r === r && selectedBoardSquare.c === c) {
         clearSelection();
       } else {
@@ -5114,34 +6957,398 @@ body {
     document.getElementById('modal-deck').classList.remove('hidden');
   }
 
+  function buildShareText() {
+    if (!gameState) return '';
+    const movesCount = gameState.history.length;
+    if (gameMode === 'cpu') {
+      const humanWon = gameState.winner === humanPlayer;
+      const myDeck = matchDeckLabels[humanPlayer] || 'オリジナル';
+      const oppDeck = matchDeckLabels[E.opponentOf(humanPlayer)] || 'CPU';
+      const diffLabel = (AI.DIFFICULTY_PRESETS[cpuDifficulty] || AI.DIFFICULTY_PRESETS.normal).label;
+      const resultVerb = humanWon ? '勝利！🏆' : '惜敗…🔥';
+      return (
+        '【駒山将棋】「' + myDeck + '」デッキで CPU（' + diffLabel + '／' + oppDeck + '）に ' +
+        movesCount + '手で' + resultVerb + '\n' +
+        '王将＋選んだ5枚を秘密配置して山札ドローで戦うアレンジ将棋！\n' +
+        '#駒山将棋\n' +
+        GAME_URL
+      );
+    }
+    const winnerLabel = gameState.winner === E.SENTE ? '先手（▲）' : '後手（△）';
+    const winDeck = matchDeckLabels[gameState.winner] || 'オリジナル';
+    return (
+      '【駒山将棋】2人対戦で' + winnerLabel + '（' + winDeck + '）が ' + movesCount + '手で勝利！🏆\n' +
+      '初期配置×山札ドローのアレンジ将棋！\n' +
+      '#駒山将棋\n' +
+      GAME_URL
+    );
+  }
+
+  function buildKifuText() {
+    if (!gameState) return '';
+    const lines = [
+      '=== 駒山将棋 棋譜 ===',
+      '先手：' + (matchDeckLabels.S || '-') + ' / 後手：' + (matchDeckLabels.G || '-'),
+      '結果：' + getPlayerDisplayName(gameState.winner) + ' の勝利（' + gameState.winReason + ' / ' + gameState.history.length + '手）',
+      '---',
+    ];
+    gameState.history.forEach(function (h) {
+      lines.push(h.text + (h.drawText ? ' [' + h.drawText + ']' : ''));
+    });
+    return lines.join('\n');
+  }
+
+  function copyToClipboard(text, message) {
+    const toast = document.getElementById('share-toast');
+    function showDone() {
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      setTimeout(function () {
+        toast.classList.add('hidden');
+      }, 2200);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(showDone).catch(function () {
+        fallbackCopy(text, showDone);
+      });
+    } else {
+      fallbackCopy(text, showDone);
+    }
+  }
+
+  function fallbackCopy(text, onDone) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+    } catch (e) {}
+    document.body.removeChild(ta);
+    onDone();
+  }
+
   function showGameOverModal() {
-    document.getElementById('gameover-title').textContent = getPlayerDisplayName(gameState.winner) + ' の勝利！';
+    const badgeEl = document.getElementById('gameover-badge');
+    const isCpu = gameMode === 'cpu';
+    const humanWon = isCpu ? gameState.winner === humanPlayer : true;
+
+    if (isCpu && !lastMatchRecorded) {
+      recordCpuResult(humanWon);
+      lastMatchRecorded = true;
+    }
+
+    badgeEl.className = 'gameover-badge' + (isCpu && !humanWon ? ' defeat' : '');
+    badgeEl.textContent = isCpu ? (humanWon ? 'VICTORY' : 'DEFEAT') : 'MATCH FINISHED';
+
+    document.getElementById('gameover-title').textContent =
+      getPlayerDisplayName(gameState.winner) + ' の勝利！';
     document.getElementById('gameover-desc').textContent =
       '決着理由：' + gameState.winReason + '（通算 ' + gameState.history.length + '手）';
+
+    const summaryEl = document.getElementById('gameover-summary');
+    const primaryPlayer = isCpu ? humanPlayer : E.SENTE;
+    const secondaryPlayer = E.opponentOf(primaryPlayer);
+    summaryEl.innerHTML =
+      '<div class="summary-cell"><div class="summary-cell-label">' + (isCpu ? 'あなたの初期デッキ' : '先手の初期デッキ') + '</div><div class="summary-cell-val">' + (matchDeckLabels[primaryPlayer] || '-') + '</div></div>' +
+      '<div class="summary-cell"><div class="summary-cell-label">' + (isCpu ? '相手の初期デッキ' : '後手の初期デッキ') + '</div><div class="summary-cell-val">' + (matchDeckLabels[secondaryPlayer] || '-') + '</div></div>' +
+      '<div class="summary-cell"><div class="summary-cell-label">総手数</div><div class="summary-cell-val">' + gameState.history.length + ' 手</div></div>' +
+      '<div class="summary-cell"><div class="summary-cell-label">残り駒山</div><div class="summary-cell-val">先手 ' + gameState.decks.S.length + '枚 / 後手 ' + gameState.decks.G.length + '枚</div></div>';
+
+    document.getElementById('share-toast').classList.add('hidden');
     document.getElementById('modal-gameover').classList.remove('hidden');
   }
 
-  // --- Event Listeners ---
-  btnBackTitle.addEventListener('click', function () {
-    if (currentScreen === 'match' && gameState && !gameState.winner) {
-      if (!confirm('現在の対局を終了してタイトル画面に戻りますか？')) return;
-    } else if (currentScreen === 'setup' || currentScreen === 'curtain') {
-      if (!confirm('初期配置を中断してタイトル画面に戻りますか？')) return;
-    }
-    showScreen('title');
-  });
+  // --- Interactive 5-Step Tutorial ---
+  const Tutorial = (function () {
+    const TOTAL = 5;
+    let step = 0;
+    // Interactive state for step 2 (mini placement) & step 4 (draw demo)
+    let placedDemo = {
+      '2,2': '王',
+    };
+    let demoToPlace = ['飛', '金'];
+    let demoDeck = ['飛', '角', '金', '銀', '桂'];
+    let demoDrawn = [];
 
-  // Start CPU mode (with human setup)
-  document.getElementById('btn-start-cpu').addEventListener('click', function () {
+    function resetDemoState() {
+      placedDemo = { '2,2': '王' };
+      demoToPlace = ['飛', '金'];
+      demoDeck = ['角', '飛', '金', '銀', '歩'];
+      demoDrawn = [];
+    }
+
+    function open() {
+      step = 0;
+      resetDemoState();
+      SoundFX.play('click');
+      document.getElementById('modal-tutorial').classList.remove('hidden');
+      render();
+    }
+
+    function close(markDone) {
+      if (markDone) {
+        saveStorage(STORAGE_KEYS.tutDone, '1');
+        renderTitleStats();
+      }
+      document.getElementById('modal-tutorial').classList.add('hidden');
+    }
+
+    function render() {
+      const progress = ((step + 1) / TOTAL) * 100;
+      document.getElementById('tut-progress-bar').style.width = progress + '%';
+      document.getElementById('tut-step-indicator').textContent = 'ステップ ' + (step + 1) + ' / ' + TOTAL;
+
+      const titleEl = document.getElementById('tut-title');
+      const bodyEl = document.getElementById('tut-body');
+      const stageEl = document.getElementById('tut-stage');
+      const feedbackEl = document.getElementById('tut-feedback');
+      feedbackEl.classList.add('hidden');
+      feedbackEl.textContent = '';
+
+      // Dots
+      const dotsEl = document.getElementById('tut-dots');
+      dotsEl.innerHTML = '';
+      for (let i = 0; i < TOTAL; i++) {
+        const dot = document.createElement('button');
+        dot.className = 'tut-dot' + (i === step ? ' active' : '');
+        dot.setAttribute('aria-label', 'ステップ ' + (i + 1));
+        dot.addEventListener('click', function () {
+          step = i;
+          SoundFX.play('click');
+          render();
+        });
+        dotsEl.appendChild(dot);
+      }
+
+      const prevBtn = document.getElementById('btn-tut-prev');
+      const nextBtn = document.getElementById('btn-tut-next');
+      prevBtn.disabled = step === 0;
+      nextBtn.textContent = step === TOTAL - 1 ? '完了して閉じる' : '次へ →';
+
+      if (step === 0) {
+        titleEl.textContent = '① 初期5枚を選んで、残り14枚は「駒山」へ';
+        bodyEl.innerHTML =
+          '通常の将棋と同じ20枚の駒を使いますが、最初に盤面に置くのは<strong>王将＋選んだ5枚だけ</strong>。<br>' +
+          '選ばなかった残り14枚は、カードゲームの山札のように<strong>「駒山」</strong>に入ります。';
+        stageEl.innerHTML =
+          '<div class="tut-split-diagram">' +
+            '<div class="tut-box">' +
+              '<div class="tut-box-title">最初に盤面へ置く（6枚）</div>' +
+              '<div class="tut-koma-row">' +
+                '<span class="mini-koma glow">王</span>' +
+                '<span class="mini-koma">飛</span>' +
+                '<span class="mini-koma">金</span>' +
+                '<span class="mini-koma">金</span>' +
+                '<span class="mini-koma">銀</span>' +
+                '<span class="mini-koma">銀</span>' +
+              '</div>' +
+              '<div style="font-size:0.74rem;color:var(--text-muted);">王将＋好きな5枚を厳選！</div>' +
+            '</div>' +
+            '<div style="font-size:1.2rem;color:var(--accent-gold);font-weight:900;">＋</div>' +
+            '<div class="tut-box">' +
+              '<div class="tut-box-title">駒山＝山札（残り14枚）</div>' +
+              '<div class="tut-koma-row">' +
+                '<span class="mini-deck-pill">角1 桂2 香2 歩9</span>' +
+              '</div>' +
+              '<div style="font-size:0.74rem;color:var(--text-muted);">毎ターン1枚ずつ引いていく！</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="margin-top:10px;font-size:0.78rem;color:#dfd4c2;text-align:center;">💡 あえて<strong>歩を多く選んで駒山を圧縮</strong>し、大駒を高確率で引く戦術もアリ！</div>';
+      } else if (step === 1) {
+        titleEl.textContent = '② 自陣3段に「秘密の初期配置」をしてみよう';
+        bodyEl.innerHTML =
+          '王将と選んだ5枚は、自分の陣地（手前3段）の好きなマスに<strong>相手に見せずに配置</strong>します。<br>' +
+          '試しに下のミニ盤面の好きなマスをタップして、残りの駒を置いてみましょう！';
+
+        stageEl.innerHTML = '';
+        const prompt = document.createElement('div');
+        prompt.className = 'tut-hand-prompt';
+        if (demoToPlace.length > 0) {
+          prompt.innerHTML = '次に置く駒：<span class="mini-koma glow">' + demoToPlace[0] + '</span><span>（下の明るいマスをタップ！）</span>';
+        } else {
+          prompt.innerHTML = '<span>✨ すべて配置できました！</span>';
+        }
+        stageEl.appendChild(prompt);
+
+        const board = document.createElement('div');
+        board.className = 'tut-mini-board';
+        board.style.marginTop = '10px';
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 5; c++) {
+            const cell = document.createElement('div');
+            cell.className = 'tut-mini-cell tut-target';
+            const k = r + ',' + c;
+            if (placedDemo[k]) {
+              const p = document.createElement('div');
+              p.className = 'tut-mini-piece';
+              p.textContent = placedDemo[k];
+              cell.appendChild(p);
+            } else if (demoToPlace.length > 0) {
+              cell.addEventListener('click', function () {
+                const nextKoma = demoToPlace.shift();
+                placedDemo[k] = nextKoma;
+                SoundFX.play('move');
+                render();
+              });
+            }
+            board.appendChild(cell);
+          }
+        }
+        stageEl.appendChild(board);
+
+        if (demoToPlace.length === 0) {
+          feedbackEl.textContent = '🎉 ナイス配置！お互いが配置を確定した瞬間に、盤面が一斉公開されて対局スタートです！';
+          feedbackEl.classList.remove('hidden');
+        }
+      } else if (step === 2) {
+        titleEl.textContent = '③ 最初の5手は「準備フェーズ」で陣形づくり';
+        bodyEl.innerHTML =
+          '開戦直後の即死を防ぐため、<strong>お互い5手目まで</strong>は赤い破線より手前（自陣3段以内）だけで移動・駒打ちをします。<br>' +
+          '6手目から赤い線が消え、盤面全体を使った<strong>全面開戦</strong>になります！';
+        stageEl.innerHTML =
+          '<div class="tut-mini-board">' +
+            '<div class="tut-mini-cell tut-locked"><div class="tut-mini-piece gote">飛</div></div>' +
+            '<div class="tut-mini-cell tut-locked"></div>' +
+            '<div class="tut-mini-cell tut-locked"><div class="tut-mini-piece gote">玉</div></div>' +
+            '<div class="tut-mini-cell tut-locked"></div>' +
+            '<div class="tut-mini-cell tut-locked"></div>' +
+            '<div class="tut-mini-cell tut-target tut-border-top"></div>' +
+            '<div class="tut-mini-cell tut-target tut-border-top"><div class="tut-mini-piece">金</div></div>' +
+            '<div class="tut-mini-cell tut-target tut-border-top"></div>' +
+            '<div class="tut-mini-cell tut-target tut-border-top"><div class="tut-mini-piece">飛</div></div>' +
+            '<div class="tut-mini-cell tut-target tut-border-top"></div>' +
+            '<div class="tut-mini-cell tut-target"><div class="tut-mini-piece">王</div></div>' +
+            '<div class="tut-mini-cell tut-target"><div class="tut-mini-piece">銀</div></div>' +
+            '<div class="tut-mini-cell tut-target"></div>' +
+            '<div class="tut-mini-cell tut-target"></div>' +
+            '<div class="tut-mini-cell tut-target"></div>' +
+          '</div>' +
+          '<div style="font-size:0.78rem;color:#ffd8a6;text-align:center;">⚠ 開戦直前のターンは、相手の飛車・角の利きから王将を逃がしておきましょう！</div>';
+      } else if (step === 3) {
+        titleEl.textContent = '④ 毎ターンドロー ＆ 取った駒は「自分の駒山」へ';
+        bodyEl.innerHTML =
+          '2手目以降、自分の手番が来るたびに<strong>駒山からランダムに1枚</strong>が持ち駒に加わります。<br>' +
+          'さらに重要ルール：<strong>取った相手の駒はすぐ持ち駒にならず、成りを解除して自分の駒山に混ざります！</strong>';
+
+        stageEl.innerHTML = '';
+        const wrap = document.createElement('div');
+        wrap.className = 'tut-draw-demo';
+
+        const row = document.createElement('div');
+        row.className = 'tut-draw-row';
+
+        const drawBtn = document.createElement('button');
+        drawBtn.className = 'btn btn-primary btn-sm';
+        drawBtn.disabled = demoDeck.length === 0;
+        drawBtn.textContent = demoDeck.length > 0
+          ? '🎴 駒山からドローしてみる（残り' + demoDeck.length + '枚）'
+          : '全部引きました！';
+        drawBtn.addEventListener('click', function () {
+          if (demoDeck.length === 0) return;
+          const drawn = demoDeck.shift();
+          demoDrawn.push(drawn);
+          SoundFX.play('draw');
+          render();
+        });
+
+        const tray = document.createElement('div');
+        tray.className = 'tut-drawn-tray';
+        if (demoDrawn.length === 0) {
+          tray.innerHTML = '<span style="font-size:0.78rem;color:var(--text-muted);">引いた駒がここに並びます</span>';
+        } else {
+          demoDrawn.forEach(function (k, idx) {
+            const sp = document.createElement('span');
+            sp.className = 'mini-koma' + (idx === demoDrawn.length - 1 ? ' glow' : '');
+            sp.textContent = k;
+            tray.appendChild(sp);
+          });
+        }
+
+        row.appendChild(drawBtn);
+        row.appendChild(tray);
+        wrap.appendChild(row);
+
+        const capNote = document.createElement('div');
+        capNote.style.fontSize = '0.78rem';
+        capNote.style.color = '#dfd4c2';
+        capNote.innerHTML = '⚔ 相手の飛車を取っても即打ちは不可！<strong>駒山にシャッフル</strong>されるので、中終盤の引きが熱くなります。';
+        wrap.appendChild(capNote);
+        stageEl.appendChild(wrap);
+
+        if (demoDrawn.length > 0) {
+          feedbackEl.textContent = '✨ 【' + demoDrawn[demoDrawn.length - 1] + '】をドロー！実戦では持ち駒ボタンが緑色に光ってすぐ分かります。';
+          feedbackEl.classList.remove('hidden');
+        }
+      } else if (step === 4) {
+        titleEl.textContent = '⑤ 準備完了！おすすめ初期デッキで初陣へ';
+        bodyEl.innerHTML =
+          'ルールはこれだけ！あとは通常将棋と同じ（成り・二歩禁止・王手/詰み）です。<br>' +
+          '迷ったらまずは下の<strong>定番デッキ3選</strong>から試してみてください。';
+
+        stageEl.innerHTML =
+          '<div class="tut-deck-cards">' +
+            '<div class="tut-deck-card"><strong>🛡 飛堅（ひけん）</strong><span>飛・金・金・銀・銀<br>端穴熊で鉄壁の王道強デッキ</span></div>' +
+            '<div class="tut-deck-card"><strong>⚔ 王道（おうどう）</strong><span>飛・角・金・金・銀<br>大駒2枚で序盤から主導権を握る</span></div>' +
+            '<div class="tut-deck-card"><strong>🏯 金銀城</strong><span>金・金・銀・銀・歩<br>飛角を山札に隠して後から奇襲！</span></div>' +
+          '</div>' +
+          '<div class="tut-final-actions">' +
+            '<button id="btn-tut-quick-play" class="btn btn-primary">⚡ チュートリアル完了！おすすめ自動配置でCPUとすぐ試遊</button>' +
+            '<button id="btn-tut-custom-play" class="btn">🎯 自分で5枚選んでCPU対戦を始める</button>' +
+          '</div>';
+
+        const qBtn = document.getElementById('btn-tut-quick-play');
+        const cBtn = document.getElementById('btn-tut-custom-play');
+        if (qBtn) {
+          qBtn.addEventListener('click', function () {
+            close(true);
+            startQuickCpuMatch();
+          });
+        }
+        if (cBtn) {
+          cBtn.addEventListener('click', function () {
+            close(true);
+            startCustomCpuMatch();
+          });
+        }
+      }
+    }
+
+    return {
+      open: open,
+      close: close,
+      prev: function () {
+        if (step > 0) {
+          step -= 1;
+          SoundFX.play('click');
+          render();
+        }
+      },
+      next: function () {
+        SoundFX.play('click');
+        if (step < TOTAL - 1) {
+          step += 1;
+          render();
+        } else {
+          close(true);
+        }
+      },
+    };
+  })();
+
+  // --- Launch Flows ---
+  function startCustomCpuMatch() {
     gameMode = 'cpu';
     readTitleSettings();
     sentePlacements = null;
     gotePlacements = null;
+    SoundFX.play('click');
     beginSetupFor(humanPlayer);
-  });
+  }
 
-  // Quick CPU mode (fair smart setup for both human and CPU)
-  document.getElementById('btn-quick-cpu').addEventListener('click', function () {
+  function startQuickCpuMatch() {
     gameMode = 'cpu';
     readTitleSettings();
     const cpuPlayer = E.opponentOf(humanPlayer);
@@ -5155,50 +7362,111 @@ body {
       gotePlacements = humanSetup;
     }
     startMatch();
+  }
+
+  // --- Event Listeners ---
+  btnSoundToggle.addEventListener('click', function () {
+    SoundFX.toggle();
+    updateSoundButtonUI();
   });
 
-  // Start Local 2P mode
+  document.getElementById('btn-open-tutorial').addEventListener('click', function () {
+    Tutorial.open();
+  });
+
+  document.getElementById('btn-open-tutorial-header').addEventListener('click', function () {
+    Tutorial.open();
+  });
+
+  document.getElementById('btn-tut-close').addEventListener('click', function () {
+    Tutorial.close(false);
+  });
+
+  document.getElementById('btn-tut-prev').addEventListener('click', function () {
+    Tutorial.prev();
+  });
+
+  document.getElementById('btn-tut-next').addEventListener('click', function () {
+    Tutorial.next();
+  });
+
+  document.getElementById('modal-tutorial').addEventListener('click', function (ev) {
+    if (ev.target === ev.currentTarget) {
+      Tutorial.close(false);
+    }
+  });
+
+  // Segmented difficulty control
+  document.querySelectorAll('.seg-btn[data-diff]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const diff = btn.getAttribute('data-diff');
+      selectCpuDifficulty.value = diff;
+      SoundFX.play('click');
+      updateSettingsSummaryUI();
+    });
+  });
+
+  [selectHumanSide, selectCpuDifficulty, selectCpuStyle, inputTruceTurns].forEach(function (el) {
+    el.addEventListener('change', updateSettingsSummaryUI);
+  });
+
+  btnBackTitle.addEventListener('click', function () {
+    if (currentScreen === 'match' && gameState && !gameState.winner) {
+      if (!confirm('現在の対局を終了してタイトル画面に戻りますか？')) return;
+    } else if (currentScreen === 'setup' || currentScreen === 'curtain') {
+      if (!confirm('初期配置を中断してタイトル画面に戻りますか？')) return;
+    }
+    SoundFX.play('click');
+    showScreen('title');
+  });
+
+  document.getElementById('brand-home').addEventListener('click', function () {
+    if (currentScreen !== 'title') {
+      btnBackTitle.click();
+    }
+  });
+
+  document.getElementById('btn-start-cpu').addEventListener('click', startCustomCpuMatch);
+  document.getElementById('btn-quick-cpu').addEventListener('click', startQuickCpuMatch);
+
   document.getElementById('btn-start-setup').addEventListener('click', function () {
     gameMode = 'local';
     readTitleSettings();
     sentePlacements = null;
     gotePlacements = null;
+    SoundFX.play('click');
     openCurtainFor(E.SENTE);
   });
 
   document.getElementById('btn-curtain-go').addEventListener('click', function () {
+    SoundFX.play('click');
     beginSetupFor(setupPlayer);
   });
 
   document.querySelectorAll('[data-preset]').forEach(function (btn) {
     btn.addEventListener('click', function () {
+      SoundFX.play('click');
       applyPreset(btn.getAttribute('data-preset'));
     });
   });
 
-  document.getElementById('btn-setup-smart-place').addEventListener('click', function () {
-    smartPlaceCurrentSetup();
-  });
-
-  document.getElementById('btn-setup-random-place').addEventListener('click', function () {
-    randomPlaceCurrentSetup();
-  });
+  document.getElementById('btn-setup-smart-place').addEventListener('click', smartPlaceCurrentSetup);
+  document.getElementById('btn-setup-random-place').addEventListener('click', randomPlaceCurrentSetup);
 
   document.getElementById('btn-setup-clear-board').addEventListener('click', function () {
+    SoundFX.play('click');
     setupTrayItems.forEach(function (it) { it.placed = null; });
     selectedTrayId = setupTrayItems.length > 0 ? setupTrayItems[0].id : null;
     renderSetup();
   });
 
-  document.getElementById('btn-setup-confirm').addEventListener('click', function () {
-    confirmCurrentSetup();
-  });
+  document.getElementById('btn-setup-confirm').addEventListener('click', confirmCurrentSetup);
 
   document.getElementById('btn-undo').addEventListener('click', function () {
     if (undoStack.length === 0) return;
     cancelCpuTimer();
+    hideDrawToast();
     if (gameMode === 'cpu') {
-      // Pop back until it's the human player's turn
       while (undoStack.length > 0) {
         const prev = undoStack.pop();
         if (prev.turn === humanPlayer) {
@@ -5209,11 +7477,14 @@ body {
     } else {
       gameState = undoStack.pop();
     }
+    SoundFX.play('click');
     clearSelection();
+    lastAnimatedPly = gameState.ply;
     renderMatch();
   });
 
   document.getElementById('btn-flip').addEventListener('click', function () {
+    SoundFX.play('click');
     flipped = !flipped;
     renderMatch();
   });
@@ -5226,6 +7497,7 @@ body {
       cancelCpuTimer();
       undoStack.push(E.cloneState(gameState));
       gameState = E.resign(gameState, resigner);
+      SoundFX.play('lose');
       renderMatch();
       showGameOverModal();
     }
@@ -5233,6 +7505,7 @@ body {
 
   document.getElementById('btn-new-game').addEventListener('click', function () {
     if (confirm('現在の対局を終了してタイトル画面に戻りますか？')) {
+      SoundFX.play('click');
       showScreen('title');
     }
   });
@@ -5262,6 +7535,7 @@ body {
   });
 
   document.getElementById('btn-promo-cancel').addEventListener('click', function () {
+    SoundFX.play('click');
     closePromotionModal();
   });
 
@@ -5272,10 +7546,29 @@ body {
   });
 
   document.getElementById('btn-deck-close').addEventListener('click', function () {
+    SoundFX.play('click');
     document.getElementById('modal-deck').classList.add('hidden');
   });
 
+  // Share buttons in GameOver modal
+  document.getElementById('btn-share-x').addEventListener('click', function () {
+    SoundFX.play('click');
+    const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(buildShareText());
+    window.open(url, '_blank', 'noopener,noreferrer');
+  });
+
+  document.getElementById('btn-copy-result').addEventListener('click', function () {
+    SoundFX.play('click');
+    copyToClipboard(buildShareText(), '対局結果をクリップボードにコピーしました！');
+  });
+
+  document.getElementById('btn-copy-kifu').addEventListener('click', function () {
+    SoundFX.play('click');
+    copyToClipboard(buildKifuText(), '棋譜をクリップボードにコピーしました！');
+  });
+
   document.getElementById('btn-gameover-rematch').addEventListener('click', function () {
+    SoundFX.play('click');
     document.getElementById('modal-gameover').classList.add('hidden');
     sentePlacements = null;
     gotePlacements = null;
@@ -5288,6 +7581,7 @@ body {
   });
 
   document.getElementById('btn-gameover-close').addEventListener('click', function () {
+    SoundFX.play('click');
     document.getElementById('modal-gameover').classList.add('hidden');
   });
 
@@ -5299,7 +7593,9 @@ body {
 
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape') return;
-    if (!document.getElementById('modal-promote').classList.contains('hidden')) {
+    if (!document.getElementById('modal-tutorial').classList.contains('hidden')) {
+      Tutorial.close(false);
+    } else if (!document.getElementById('modal-promote').classList.contains('hidden')) {
       closePromotionModal();
     } else if (!document.getElementById('modal-deck').classList.contains('hidden')) {
       document.getElementById('modal-deck').classList.add('hidden');
@@ -5307,6 +7603,11 @@ body {
       document.getElementById('modal-gameover').classList.add('hidden');
     }
   });
+
+  // --- Initial UI sync ---
+  updateSoundButtonUI();
+  updateSettingsSummaryUI();
+  renderTitleStats();
 })();
 
   </script>
