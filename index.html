@@ -913,7 +913,7 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
       <div class="mountain"><span id="rook"></span>駒山</div>
     </div>
     <section class="choices">
-      <h2>その飛車、<br>盤面に置く？<br><em>山札に残す？</em></h2>
+      <h2>その飛車、<br>盤面に置く？<br><em>駒山に残す？</em></h2>
       <div class="quick-diff-bar">
         <span class="quick-diff-label">CPUの強さ</span>
         <div class="segmented-control" role="group" aria-label="CPUの強さ">
@@ -951,7 +951,7 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
               </select>
             </div>
             <div class="setting-field">
-              <label for="select-cpu-style">CPUの初期デッキ</label>
+              <label for="select-cpu-style">CPUの初期構成</label>
               <select id="select-cpu-style">
                 <option value="random" selected>おまかせ（最新メタ上位5種）</option>
                 <option value="defense">飛堅（飛金金銀銀・最強端穴熊）</option>
@@ -1014,7 +1014,7 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
           <span>① 初期5枚を選ぶ</span>
           <span id="setup-select-count" class="count-pill">0 / 5 枚</span>
         </div>
-        <div class="preset-label">人気デッキプリセット</div>
+        <div class="preset-label">陣形プリセット</div>
         <div class="preset-row">
           <button class="btn btn-sm preset-btn" data-preset="defense" title="飛・金・金・銀・銀（Tier S 1位・最強端穴熊）">飛堅</button>
           <button class="btn btn-sm preset-btn" data-preset="bishDef" title="角・金・金・銀・銀（Tier S 2位・飛堅キラー）">角堅</button>
@@ -1073,7 +1073,7 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
               <span id="label-player-top" class="player-name">△ 後手</span>
               <span id="deck-tag-top" class="player-deck-tag"></span>
             </div>
-            <button id="btn-deck-top" class="deck-btn" title="デッキの残り内訳を確認">
+            <button id="btn-deck-top" class="deck-btn" title="駒山の残り内訳を確認">
               <span class="deck-stack-icon" aria-hidden="true"><span></span><span></span></span>
               <span class="deck-btn-text">駒山 <strong id="deck-count-top">14</strong></span>
             </button>
@@ -1108,7 +1108,7 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
               <span id="label-player-bottom" class="player-name">▲ 先手</span>
               <span id="deck-tag-bottom" class="player-deck-tag"></span>
             </div>
-            <button id="btn-deck-bottom" class="deck-btn" title="デッキの残り内訳を確認">
+            <button id="btn-deck-bottom" class="deck-btn" title="駒山の残り内訳を確認">
               <span class="deck-stack-icon" aria-hidden="true"><span></span><span></span></span>
               <span class="deck-btn-text">駒山 <strong id="deck-count-bottom">14</strong></span>
             </button>
@@ -1177,10 +1177,10 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
     </div>
   </div>
 
-  <!-- デッキ中身確認モーダル -->
+  <!-- 駒山中身確認モーダル -->
   <div id="modal-deck" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h3 id="deck-modal-title">デッキの残り</h3>
+      <h3 id="deck-modal-title">駒山の残り</h3>
       <p>順番はランダムです（残り枚数の内訳を確認できます）。</p>
       <div id="deck-modal-grid" class="deck-modal-grid"></div>
       <div class="modal-actions">
@@ -2013,14 +2013,14 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
       text += '成';
     }
     if (moveRecord.captured) {
-      text += '（' + PIECE_INFO[moveRecord.captured].name + 'を取ってデッキへ）';
+      text += '（' + PIECE_INFO[moveRecord.captured].name + 'を取って駒山へ）';
     }
     return {
       ply: moveRecord.ply,
       player: moveRecord.player,
       text: text,
       drawText: nextDraw && nextDraw.type
-        ? (nextDraw.player === SENTE ? '▲' : '△') + 'ドロー：' + PIECE_INFO[nextDraw.type].name
+        ? (nextDraw.player === SENTE ? '▲' : '△') + '引き：' + PIECE_INFO[nextDraw.type].name
         : null,
     };
   }
@@ -5265,7 +5265,7 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
       });
       deckPreview.innerHTML = '<span class="deck-stack-icon" data-depth="4"></span> 駒山 14枚　'+parts.join('　');
     } else {
-      deckPreview.textContent = 'あと ' + (5 - selectedFive.length) + ' 枚選ぶとデッキの内容が確定します。';
+      deckPreview.textContent = 'あと ' + (5 - selectedFive.length) + ' 枚選ぶと駒山の内訳が確定します。';
     }
 
     const btnConfirm = document.getElementById('btn-setup-confirm');
@@ -5894,7 +5894,7 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
   }
 
   function openDeckModal(player) {
-    const title = getPlayerDisplayName(player) + 'のデッキ（残り ' + gameState.decks[player].length + '枚）';
+    const title = getPlayerDisplayName(player) + 'の駒山（残り ' + gameState.decks[player].length + '枚）';
     document.getElementById('deck-modal-title').textContent = title;
     const counts = E.getDeckCounts(gameState.decks[player]);
     const grid = document.getElementById('deck-modal-grid');
@@ -5914,7 +5914,7 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
       item.style.gridColumn = '1 / -1';
       item.style.textAlign = 'center';
       item.style.color = 'var(--text-muted)';
-      item.textContent = 'デッキは空です。';
+      item.textContent = '駒山は空です。';
       grid.appendChild(item);
     }
     document.getElementById('modal-deck').classList.remove('hidden');
@@ -5930,9 +5930,9 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
       const diffLabel = (AI.DIFFICULTY_PRESETS[cpuDifficulty] || AI.DIFFICULTY_PRESETS.normal).label;
       const resultVerb = humanWon ? '勝利！🏆' : '惜敗…🔥';
       return (
-        '【CLIMAX将棋】「' + myDeck + '」デッキで CPU（' + diffLabel + '／' + oppDeck + '）に ' +
+        '【CLIMAX将棋】「' + myDeck + '」で CPU（' + diffLabel + '／' + oppDeck + '）に ' +
         movesCount + '手で' + resultVerb + '\n' +
-        '定跡なし、いきなり最高潮！5枚配置×デッキドローの新感覚将棋\n' +
+        '定跡なし、いきなり最高潮！初期5枚配置×駒山引きのデッキ構築将棋\n' +
         '#CLIMAX将棋\n' +
         GAME_URL
       );
@@ -5941,7 +5941,7 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
     const winDeck = matchDeckLabels[gameState.winner] || 'オリジナル';
     return (
       '【CLIMAX将棋】2人対戦で' + winnerLabel + '（' + winDeck + '）が ' + movesCount + '手で勝利！🏆\n' +
-      '定跡なし、いきなり最高潮！初期5枚×デッキドロー将棋\n' +
+      '定跡なし、いきなり最高潮！初期5枚×駒山引きのデッキ構築将棋\n' +
       '#CLIMAX将棋\n' +
       GAME_URL
     );
@@ -6265,10 +6265,10 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
     const primaryPlayer = isCpu ? humanPlayer : E.SENTE;
     const secondaryPlayer = E.opponentOf(primaryPlayer);
     summaryEl.innerHTML =
-      '<div class="summary-cell"><div class="summary-cell-label">' + (isCpu ? 'あなたの初期デッキ' : '先手の初期デッキ') + '</div><div class="summary-cell-val">' + (matchDeckLabels[primaryPlayer] || '-') + '</div></div>' +
-      '<div class="summary-cell"><div class="summary-cell-label">' + (isCpu ? '相手の初期デッキ' : '後手の初期デッキ') + '</div><div class="summary-cell-val">' + (matchDeckLabels[secondaryPlayer] || '-') + '</div></div>' +
+      '<div class="summary-cell"><div class="summary-cell-label">' + (isCpu ? 'あなたの初期構成' : '先手の初期構成') + '</div><div class="summary-cell-val">' + (matchDeckLabels[primaryPlayer] || '-') + '</div></div>' +
+      '<div class="summary-cell"><div class="summary-cell-label">' + (isCpu ? '相手の初期構成' : '後手の初期構成') + '</div><div class="summary-cell-val">' + (matchDeckLabels[secondaryPlayer] || '-') + '</div></div>' +
       '<div class="summary-cell"><div class="summary-cell-label">総手数</div><div class="summary-cell-val">' + gameState.history.length + ' 手</div></div>' +
-      '<div class="summary-cell"><div class="summary-cell-label">残りデッキ</div><div class="summary-cell-val">先手 ' + gameState.decks.S.length + '枚 / 後手 ' + gameState.decks.G.length + '枚</div></div>';
+      '<div class="summary-cell"><div class="summary-cell-label">残り駒山</div><div class="summary-cell-val">先手 ' + gameState.decks.S.length + '枚 / 後手 ' + gameState.decks.G.length + '枚</div></div>';
 
     resetCopyButtonLabels();
     document.getElementById('share-toast').classList.add('hidden');
@@ -6343,10 +6343,10 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
       nextBtn.textContent = step === TOTAL - 1 ? '完了して閉じる' : '次へ →';
 
       if (step === 0) {
-        titleEl.textContent = '① 初期5枚を選んで、残り14枚は「デッキ」へ';
+        titleEl.textContent = '① 初期5枚を選んで、残り14枚は「駒山（こまやま）」へ';
         bodyEl.innerHTML =
           '通常の将棋と同じ20枚の駒を使いますが、最初に盤面に置くのは<strong>王将＋選んだ5枚だけ</strong>。<br>' +
-          '選ばなかった残り14枚は、カードゲームのように自分の<strong>「デッキ」</strong>に入ります。';
+          '選ばなかった残り14枚があなたの<strong>「駒山（こまやま）」</strong>になり、自分の手番ごとにここから1枚引きます（先手の初手を除く）。';
         stageEl.innerHTML =
           '<div class="tut-split-diagram">' +
             '<div class="tut-box">' +
@@ -6363,14 +6363,14 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
             '</div>' +
             '<div style="font-size:1.2rem;color:var(--accent-gold);font-weight:900;">＋</div>' +
             '<div class="tut-box">' +
-              '<div class="tut-box-title">自分のデッキ（残り14枚）</div>' +
+              '<div class="tut-box-title">自分の駒山（残り14枚）</div>' +
               '<div class="tut-koma-row">' +
                 '<span class="mini-deck-pill">角1 桂2 香2 歩9</span>' +
               '</div>' +
               '<div style="font-size:0.74rem;color:var(--text-muted);">毎ターン1枚ずつ引いていく！</div>' +
             '</div>' +
           '</div>' +
-          '<div style="margin-top:10px;font-size:0.78rem;color:#dfd4c2;text-align:center;">💡 あえて<strong>歩を多く選んでデッキを圧縮</strong>し、大駒を高確率で引く戦術もアリ！</div>';
+          '<div style="margin-top:10px;font-size:0.78rem;color:#dfd4c2;text-align:center;">💡 あえて<strong>歩を多く選んで駒山を圧縮</strong>し、大駒を高確率で引く戦術もアリ！</div>';
       } else if (step === 1) {
         titleEl.textContent = '② 自陣3段に「秘密の初期配置」をしてみよう';
         bodyEl.innerHTML =
@@ -6442,10 +6442,10 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
           '</div>' +
           '<div style="font-size:0.78rem;color:#ffd8a6;text-align:center;">⚠ 開戦直前のターンは、相手の飛車・角の利きから王将を逃がしておきましょう！</div>';
       } else if (step === 3) {
-        titleEl.textContent = '④ 毎ターンドロー ＆ 取った駒は「自分のデッキ」へ';
+        titleEl.textContent = '④ 毎ターン駒山から1枚引く ＆ 取った駒は「自分の駒山」へ';
         bodyEl.innerHTML =
-          '2手目以降、自分の手番が来るたびに<strong>デッキからランダムに1枚</strong>が持ち駒に加わります。<br>' +
-          'さらに重要ルール：<strong>取った相手の駒はすぐ持ち駒にならず、成りを解除して自分のデッキに混ざります！</strong>';
+          '2手目以降、自分の手番が来るたびに<strong>駒山からランダムに1枚</strong>引いて持ち駒に加わります。<br>' +
+          'さらに重要ルール：<strong>取った相手の駒はすぐ持ち駒にならず、成りを解除して自分の駒山に混ざります！</strong>';
 
         stageEl.innerHTML = '';
         const wrap = document.createElement('div');
@@ -6458,7 +6458,7 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
         drawBtn.className = 'btn btn-primary btn-sm';
         drawBtn.disabled = demoDeck.length === 0;
         drawBtn.textContent = demoDeck.length > 0
-          ? '🎴 デッキからドローしてみる（残り' + demoDeck.length + '枚）'
+          ? '駒山から1枚引いてみる（残り' + demoDeck.length + '枚）'
           : '全部引きました！';
         drawBtn.addEventListener('click', function () {
           if (demoDeck.length === 0) return;
@@ -6488,25 +6488,25 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
         const capNote = document.createElement('div');
         capNote.style.fontSize = '0.78rem';
         capNote.style.color = '#dfd4c2';
-        capNote.innerHTML = '⚔ 相手の飛車を取っても即打ちは不可！<strong>デッキにシャッフル</strong>されるので、中終盤の引きが熱くなります。';
+        capNote.innerHTML = '⚔ 相手の飛車を取っても即打ちは不可！<strong>駒山に混ざる</strong>ので、中終盤の引きが熱くなります。';
         wrap.appendChild(capNote);
         stageEl.appendChild(wrap);
 
         if (demoDrawn.length > 0) {
-          feedbackEl.textContent = '✨ 【' + demoDrawn[demoDrawn.length - 1] + '】をドロー！実戦では持ち駒に金色の印が付き、すぐ分かります。';
+          feedbackEl.textContent = '✨ 【' + demoDrawn[demoDrawn.length - 1] + '】を引きました！実戦では持ち駒に印が付き、すぐ分かります。';
           feedbackEl.classList.remove('hidden');
         }
       } else if (step === 4) {
         titleEl.textContent = '⑤ 準備完了！いきなり最高潮の初陣へ';
         bodyEl.innerHTML =
           'ルールはこれだけ！長い定跡暗記なしで、いきなり中終盤の熱い読み合いが始まります。<br>' +
-          '迷ったらまずは下の<strong>定番デッキ3選</strong>から試してみてください。';
+          '迷ったらまずは下の<strong>定番の初期構成3選</strong>から試してみてください。';
 
         stageEl.innerHTML =
           '<div class="tut-deck-cards">' +
-            '<div class="tut-deck-card"><strong>🛡 飛堅（ひけん）</strong><span>飛・金・金・銀・銀<br>端穴熊で鉄壁の王道強デッキ</span></div>' +
+            '<div class="tut-deck-card"><strong>🛡 飛堅（ひけん）</strong><span>飛・金・金・銀・銀<br>端穴熊で鉄壁の安定構成</span></div>' +
             '<div class="tut-deck-card"><strong>⚔ 王道（おうどう）</strong><span>飛・角・金・金・銀<br>大駒2枚で序盤から主導権を握る</span></div>' +
-            '<div class="tut-deck-card"><strong>🏯 金銀城</strong><span>金・金・銀・銀・歩<br>飛角をデッキに隠して後から奇襲！</span></div>' +
+            '<div class="tut-deck-card"><strong>🏯 金銀城</strong><span>金・金・銀・銀・歩<br>飛角を駒山に隠して後から奇襲！</span></div>' +
           '</div>' +
           '<div class="tut-final-actions">' +
             '<button id="btn-tut-quick-play" class="btn btn-primary">⚡ チュートリアル完了！おすすめ自動配置でCPUとすぐ試遊</button>' +
