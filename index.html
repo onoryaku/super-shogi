@@ -953,11 +953,13 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
             <div class="setting-field">
               <label for="select-cpu-style">CPUの初期構成</label>
               <select id="select-cpu-style">
-                <option value="random" selected>おまかせ（最新メタ上位5種）</option>
-                <option value="defense">飛堅（飛金金銀銀・最強端穴熊）</option>
-                <option value="bishDef">角堅（角金金銀銀・飛堅キラー）</option>
-                <option value="strong">王道（飛角金金銀・片側飛角速攻）</option>
-                <option value="goldWall">金銀城（金金銀銀歩・大駒両隠し）</option>
+                <option value="random" selected>おまかせ（注目構成からランダム）</option>
+                <option value="defense">飛堅（飛金金銀銀・安定重視）</option>
+                <option value="goldWall">金銀城（金金銀銀歩・駒山活用）</option>
+                <option value="bishDef">角堅（角金金銀銀・遠距離攻撃）</option>
+                <option value="hiddenLance">双隠香城（金金銀銀香・大駒温存）</option>
+                <option value="silverStrong">銀厚王道（飛角金銀銀・積極攻撃）</option>
+                <option value="strong">王道（飛角金金銀・大駒展開）</option>
                 <option value="pawnShield">歩銀圧縮（金銀歩×3・圧縮カウンター）</option>
                 <option value="allPawn">全歩（歩×5・ロマン超圧縮）</option>
               </select>
@@ -1016,11 +1018,13 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
         </div>
         <div class="preset-label">陣形プリセット</div>
         <div class="preset-row">
-          <button class="btn btn-sm preset-btn" data-preset="defense" title="飛・金・金・銀・銀（Tier S 1位・最強端穴熊）">飛堅</button>
-          <button class="btn btn-sm preset-btn" data-preset="bishDef" title="角・金・金・銀・銀（Tier S 2位・飛堅キラー）">角堅</button>
-          <button class="btn btn-sm preset-btn" data-preset="strong" title="飛・角・金・金・銀（Tier S 3位・片側飛角速攻）">王道</button>
-          <button class="btn btn-sm preset-btn" data-preset="goldWall" title="金・金・銀・銀・歩（Tier A・大駒両隠し）">金銀城</button>
-          <button class="btn btn-sm preset-btn" data-preset="pawnShield" title="金・銀・歩×3（Tier A・圧縮カウンター）">歩銀圧縮</button>
+          <button class="btn btn-sm preset-btn" data-preset="defense" title="飛・金・金・銀・銀（安定重視・端穴熊）">飛堅</button>
+          <button class="btn btn-sm preset-btn" data-preset="goldWall" title="金・金・銀・銀・歩（駒山活用・大駒両隠し）">金銀城</button>
+          <button class="btn btn-sm preset-btn" data-preset="bishDef" title="角・金・金・銀・銀（遠距離攻撃・隠し飛車）">角堅</button>
+          <button class="btn btn-sm preset-btn" data-preset="hiddenLance" title="金・金・銀・銀・香（大駒温存・縦制圧）">双隠香城</button>
+          <button class="btn btn-sm preset-btn" data-preset="silverStrong" title="飛・角・金・銀・銀（積極攻撃・飛角銀連携）">銀厚王道</button>
+          <button class="btn btn-sm preset-btn" data-preset="strong" title="飛・角・金・金・銀（大駒展開）">王道</button>
+          <button class="btn btn-sm preset-btn" data-preset="pawnShield" title="金・銀・歩×3（圧縮カウンター）">歩銀圧縮</button>
           <button class="btn btn-sm preset-btn" data-preset="allPawn" title="歩×5（ロマン超圧縮）">全歩</button>
           <button class="btn btn-sm preset-btn" data-preset="random5" title="ランダムに5枚を選択">ランダム</button>
         </div>
@@ -4254,30 +4258,40 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
   }
 
   /**
-   * Concrete textbook setups verified across 828 AI v4 games (see docs/TIER_S_GUIDE.md).
+   * Concrete textbook setups verified across unified AI v4 + Track A simulations (2,784 games; see docs/BALANCE_RESEARCH.md).
    * Coordinates are given in Sente right-side perspective (file 9..1 -> col 0..8, rank 1..9 -> row 0..8),
    * then randomly mirrored left/right (50%) and rotated 180deg for Gote so every match stays unpredictable!
    */
   const TEXTBOOK_SETUPS = {
-    // 飛堅 (HI, KI, KI, GI, GI): 端穴熊＋逆翼飛車 (83.3% win rate)
+    // 飛堅 (HI, KI, KI, GI, GI): 端穴熊＋逆翼飛車
     defense: [
       { t: 'OU', f: 1, rk: 9 }, { t: 'KI', f: 2, rk: 9 }, { t: 'KI', f: 2, rk: 8 },
       { t: 'GI', f: 1, rk: 8 }, { t: 'GI', f: 2, rk: 7 }, { t: 'HI', f: 8, rk: 7 },
     ],
-    // 角堅 (KA, KI, KI, GI, GI): 端穴熊＋遠見角 (80.0% vs 飛堅)
+    // 角堅 (KA, KI, KI, GI, GI): 端穴熊＋遠見角
     bishDef: [
       { t: 'OU', f: 1, rk: 9 }, { t: 'KI', f: 2, rk: 9 }, { t: 'KI', f: 2, rk: 8 },
       { t: 'GI', f: 1, rk: 8 }, { t: 'GI', f: 2, rk: 7 }, { t: 'KA', f: 8, rk: 7 },
     ],
-    // 王道 (HI, KA, KI, KI, GI): 片側集中・飛角連動 (58.3% top among 王道 setups)
-    strong: [
-      { t: 'OU', f: 1, rk: 9 }, { t: 'KI', f: 2, rk: 9 }, { t: 'KI', f: 2, rk: 8 },
-      { t: 'GI', f: 1, rk: 8 }, { t: 'HI', f: 4, rk: 7 }, { t: 'KA', f: 5, rk: 7 },
-    ],
-    // 金銀城 (KI, KI, GI, GI, FU): 浮き美濃・鉄壁城 (71.4% in AI v4 formation test)
+    // 金銀城 (KI, KI, GI, GI, FU): 中段玉（浮き美濃）＋大駒両隠し
     goldWall: [
       { t: 'OU', f: 2, rk: 8 }, { t: 'KI', f: 3, rk: 9 }, { t: 'KI', f: 3, rk: 8 },
       { t: 'GI', f: 1, rk: 8 }, { t: 'GI', f: 2, rk: 7 }, { t: 'FU', f: 7, rk: 7 },
+    ],
+    // 双隠香城 (KI, KI, GI, GI, KY): 片囲い＋逆翼端香＋大駒両隠し
+    hiddenLance: [
+      { t: 'OU', f: 2, rk: 9 }, { t: 'KI', f: 3, rk: 9 }, { t: 'KI', f: 2, rk: 8 },
+      { t: 'GI', f: 3, rk: 8 }, { t: 'GI', f: 1, rk: 8 }, { t: 'KY', f: 9, rk: 9 },
+    ],
+    // 銀厚王道 (HI, KA, KI, GI, GI): 片囲い＋逆翼飛角連携
+    silverStrong: [
+      { t: 'OU', f: 2, rk: 9 }, { t: 'KI', f: 3, rk: 9 }, { t: 'GI', f: 2, rk: 8 },
+      { t: 'GI', f: 3, rk: 8 }, { t: 'HI', f: 8, rk: 7 }, { t: 'KA', f: 7, rk: 7 },
+    ],
+    // 王道 (HI, KA, KI, KI, GI): 片側集中・飛角連動
+    strong: [
+      { t: 'OU', f: 1, rk: 9 }, { t: 'KI', f: 2, rk: 9 }, { t: 'KI', f: 2, rk: 8 },
+      { t: 'GI', f: 1, rk: 8 }, { t: 'HI', f: 4, rk: 7 }, { t: 'KA', f: 5, rk: 7 },
     ],
     // 歩銀圧縮 (KI, GI, FU, FU, FU): 端玉＋歩3壁シェルター (no-Nifu distinct files)
     pawnShield: [
@@ -4311,8 +4325,10 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
     }
     if (counts.HI === 1 && counts.KI === 2 && counts.GI === 2) return 'defense';
     if (counts.KA === 1 && counts.KI === 2 && counts.GI === 2) return 'bishDef';
-    if (counts.HI === 1 && counts.KA === 1 && counts.KI === 2 && counts.GI === 1) return 'strong';
     if (counts.KI === 2 && counts.GI === 2 && counts.FU === 1) return 'goldWall';
+    if (counts.KI === 2 && counts.GI === 2 && counts.KY === 1) return 'hiddenLance';
+    if (counts.HI === 1 && counts.KA === 1 && counts.KI === 1 && counts.GI === 2) return 'silverStrong';
+    if (counts.HI === 1 && counts.KA === 1 && counts.KI === 2 && counts.GI === 1) return 'strong';
     if (counts.KI === 1 && counts.GI === 1 && counts.FU === 3) return 'pawnShield';
     return null;
   }
@@ -4380,16 +4396,18 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
     },
   };
 
-  // Top meta-verified archetypes from 828 AI v4 games (Tier S 3 + Tier A 2 + legacy styles)
+  // Archetypes informed by 2,784-game AI v4 + Track A meta study (preserving all legacy keys)
   const CPU_DECK_STYLES = {
-    random:     { label: 'おまかせ（最新メタ上位5種）',            five: null, formation: null, textbook: null },
-    defense:    { label: '飛堅（飛金金銀銀・最強端穴熊）',          five: ['HI', 'KI', 'KI', 'GI', 'GI'], formation: 'anaguma',  textbook: 'defense' },
-    bishDef:    { label: '角堅（角金金銀銀・飛堅キラー）',          five: ['KA', 'KI', 'KI', 'GI', 'GI'], formation: 'anaguma',  textbook: 'bishDef' },
-    strong:     { label: '王道（飛角金金銀・片側飛角速攻）',        five: ['HI', 'KA', 'KI', 'KI', 'GI'], formation: 'sameSide', textbook: 'strong' },
-    goldWall:   { label: '金銀城（金金銀銀歩・大駒両隠し）',        five: ['KI', 'KI', 'GI', 'GI', 'FU'], formation: 'sameSide', textbook: 'goldWall' },
-    pawnShield: { label: '歩銀圧縮（金銀歩×3・圧縮カウンター）',    five: ['KI', 'GI', 'FU', 'FU', 'FU'], formation: 'sameSide', textbook: 'pawnShield' },
-    balanced:   { label: '均衡（飛金銀歩歩・二段構え）',            five: ['HI', 'KI', 'GI', 'FU', 'FU'], formation: 'anaguma',  textbook: null },
-    allPawn:    { label: '全歩（歩×5・ロマン超圧縮）',              five: ['FU', 'FU', 'FU', 'FU', 'FU'], formation: 'sameSide', textbook: null },
+    random:       { label: 'おまかせ（注目構成からランダム）',         five: null, formation: null, textbook: null },
+    defense:      { label: '飛堅（飛金金銀銀・安定重視）',             five: ['HI', 'KI', 'KI', 'GI', 'GI'], formation: 'anaguma',  textbook: 'defense' },
+    goldWall:     { label: '金銀城（金金銀銀歩・駒山活用）',           five: ['KI', 'KI', 'GI', 'GI', 'FU'], formation: 'sameSide', textbook: 'goldWall' },
+    bishDef:      { label: '角堅（角金金銀銀・遠距離攻撃）',           five: ['KA', 'KI', 'KI', 'GI', 'GI'], formation: 'anaguma',  textbook: 'bishDef' },
+    hiddenLance:  { label: '双隠香城（金金銀銀香・大駒温存）',         five: ['KI', 'KI', 'GI', 'GI', 'KY'], formation: 'sameSide', textbook: 'hiddenLance' },
+    silverStrong: { label: '銀厚王道（飛角金銀銀・積極攻撃）',         five: ['HI', 'KA', 'KI', 'GI', 'GI'], formation: 'sameSide', textbook: 'silverStrong' },
+    strong:       { label: '王道（飛角金金銀・大駒展開）',             five: ['HI', 'KA', 'KI', 'KI', 'GI'], formation: 'sameSide', textbook: 'strong' },
+    pawnShield:   { label: '歩銀圧縮（金銀歩×3・圧縮カウンター）',     five: ['KI', 'GI', 'FU', 'FU', 'FU'], formation: 'sameSide', textbook: 'pawnShield' },
+    balanced:     { label: '均衡（飛金銀歩歩・二段構え）',             five: ['HI', 'KI', 'GI', 'FU', 'FU'], formation: 'anaguma',  textbook: null },
+    allPawn:      { label: '全歩（歩×5・ロマン超圧縮）',               five: ['FU', 'FU', 'FU', 'FU', 'FU'], formation: 'sameSide', textbook: null },
   };
 
   function chooseMoveByDifficulty(state, difficulty, rng) {
@@ -4412,8 +4430,8 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
     const randomFn = rng || Math.random;
     let key = styleKey;
     if (!key || !CPU_DECK_STYLES[key] || !CPU_DECK_STYLES[key].five) {
-      // Pick from the 5 top AI v4 meta archetypes (Tier S 3 + Tier A 2)!
-      const metaKeys = ['defense', 'bishDef', 'strong', 'goldWall', 'pawnShield'];
+      // Pick from top AI v4 + Track A meta archetypes
+      const metaKeys = ['defense', 'goldWall', 'bishDef', 'hiddenLance', 'silverStrong', 'strong'];
       key = metaKeys[Math.floor(randomFn() * metaKeys.length)];
     }
     const style = CPU_DECK_STYLES[key];
@@ -4834,8 +4852,11 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
     });
     if (counts.HI === 1 && counts.KI === 2 && counts.GI === 2) return '飛堅';
     if (counts.KA === 1 && counts.KI === 2 && counts.GI === 2) return '角堅';
-    if (counts.HI === 1 && counts.KA === 1 && counts.KI === 2 && counts.GI === 1) return '王道';
     if (counts.KI === 2 && counts.GI === 2 && counts.FU === 1) return '金銀城';
+    if (counts.KI === 2 && counts.GI === 2 && counts.KY === 1) return '双隠香城';
+    if (counts.KI === 2 && counts.GI === 2 && counts.KE === 1) return '双隠桂城';
+    if (counts.HI === 1 && counts.KA === 1 && counts.KI === 1 && counts.GI === 2) return '銀厚王道';
+    if (counts.HI === 1 && counts.KA === 1 && counts.KI === 2 && counts.GI === 1) return '王道';
     if (counts.KI === 1 && counts.GI === 1 && counts.FU === 3) return '歩銀圧縮';
     if (counts.FU === 5) return '全歩ロマン';
 
@@ -4860,9 +4881,11 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
     const styleMap = {
       random: 'おまかせ',
       defense: '飛堅',
-      bishDef: '角堅',
-      strong: '王道',
       goldWall: '金銀城',
+      bishDef: '角堅',
+      hiddenLance: '双隠香城',
+      silverStrong: '銀厚王道',
+      strong: '王道',
       pawnShield: '歩銀圧縮',
       allPawn: '全歩',
     };
@@ -5074,6 +5097,15 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
       setupSelectedCounts.KI = 2;
       setupSelectedCounts.GI = 2;
       setupSelectedCounts.FU = 1;
+    } else if (presetName === 'hiddenLance') {
+      setupSelectedCounts.KI = 2;
+      setupSelectedCounts.GI = 2;
+      setupSelectedCounts.KY = 1;
+    } else if (presetName === 'silverStrong') {
+      setupSelectedCounts.HI = 1;
+      setupSelectedCounts.KA = 1;
+      setupSelectedCounts.KI = 1;
+      setupSelectedCounts.GI = 2;
     } else if (presetName === 'pawnShield') {
       setupSelectedCounts.KI = 1;
       setupSelectedCounts.GI = 1;
@@ -6504,9 +6536,9 @@ summary{padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--pap
 
         stageEl.innerHTML =
           '<div class="tut-deck-cards">' +
-            '<div class="tut-deck-card"><strong>🛡 飛堅（ひけん）</strong><span>飛・金・金・銀・銀<br>端穴熊で鉄壁の安定構成</span></div>' +
-            '<div class="tut-deck-card"><strong>⚔ 王道（おうどう）</strong><span>飛・角・金・金・銀<br>大駒2枚で序盤から主導権を握る</span></div>' +
-            '<div class="tut-deck-card"><strong>🏯 金銀城</strong><span>金・金・銀・銀・歩<br>飛角を駒山に隠して後から奇襲！</span></div>' +
+            '<div class="tut-deck-card"><strong>🛡 飛堅（安定重視）</strong><span>飛・金・金・銀・銀<br>端穴熊で守り、飛車と温存手駒で攻める</span></div>' +
+            '<div class="tut-deck-card"><strong>🏯 双隠香城（大駒温存）</strong><span>金・金・銀・銀・香<br>飛車も角も駒山へ！引いた大駒で奇襲</span></div>' +
+            '<div class="tut-deck-card"><strong>⚔ 銀厚王道（積極攻撃）</strong><span>飛・角・金・銀・銀<br>飛角と銀の機動力で開戦直後から攻める</span></div>' +
           '</div>' +
           '<div class="tut-final-actions">' +
             '<button id="btn-tut-quick-play" class="btn btn-primary">⚡ チュートリアル完了！おすすめ自動配置でCPUとすぐ試遊</button>' +
